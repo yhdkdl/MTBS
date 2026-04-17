@@ -1,0 +1,192 @@
+@using Microsoft.Extensions.Options
+@using Microsoft.AspNetCore.Http
+@inject IOptions<StripeSettings> stripeSettings
+@inject IHttpContextAccessor httpContextAccessor
+@model CheckoutViewModel
+@{
+	ViewData["Title"] = "Select Seats & Checkout";
+	ViewData["NavbarStyle"] = "bg-white border-bottom";
+}
+@section Styles {
+	<style>
+		.seat-row { display: flex; justify-content: center; margin-bottom: 8px; gap: 8px; }
+		.seat-row-label { width: 30px; color: #fff; line-height: 35px; text-align: right; opacity: 0.7; font-weight: bold; }
+		.seat { width: 35px; height: 35px; line-height: 35px; text-align: center; font-size: 0.8rem; font-weight: bold; border-radius: 5px 5px 0 0; cursor: pointer; transition: all 0.2s; }
+		.seat.available { background-color: #f8f9fa; color: #212529; }
+		.seat.available:hover { background-color: #e9ecef; transform: scale(1.1); }
+		.seat.selected { background-color: #0d6efd; color: #fff; box-shadow: 0 0 10px rgba(13,110,253,0.5); }
+		.seat.booked { background-color: #495057; color: #6c757d; cursor: not-allowed; }
+		.screen-curve { height: 15px; background: #fff; width: 80%; margin: 0 auto 30px auto; border-radius: 0 0 50% 50%; box-shadow: 0 5px 15px rgba(255,255,255,0.2); }
+		.seat-legend { width: 20px; height: 20px; border-radius: 3px; }
+		.seat-legend.available { background-color: #f8f9fa; border: 1px solid #dee2e6; }
+		.seat-legend.selected { background-color: #0d6efd; }
+		.seat-legend.booked { background-color: #495057; }
+	</style>
+}
+<partial name="_HomeNavbarPartial" />
+<div class="padding-top min-vh-100">
+	<div class="container my-4">
+		<div class="section-title d-flex align-items-center gap-4 mb-3" data-aos="fade-up">
+			<h2 class="text-uppercase fw-bold flex-shrink-0 mb-0">Checkout</h2>
+			<div class="line"></div>
+		</div>
+		<div class="row mt-4">
+			<div class="col-md-7 col-lg-9 mb-4 mb-md-0 order-1">
+				<div class="box rounded-1 border overflow-hidden mb-4">
+					<div class="box-header p-3 bg-white border-bottom">
+						<h4 class="fw-semibold mb-0 text-uppercase text-primary">Select <span class="text-black">Seats</span></h4>
+					</div>
+					<div class="box-body p-4 bg-dark text-center" id="seat-map-container" style="min-height: 250px;">
+						<div class="spinner-border text-light" role="status">
+							<span class="visually-hidden">Loading Map...</span>
+						</div>
+					</div>
+					<div class="bg-white p-2 border-top d-flex justify-content-center gap-4">
+						<div class="d-flex align-items-center"><div class="seat-legend available me-2"></div> Available</div>
+						<div class="d-flex align-items-center"><div class="seat-legend selected me-2"></div> Selected</div>
+						<div class="d-flex align-items-center"><div class="seat-legend booked me-2"></div> Booked</div>
+					</div>
+				</div>
+
+				<div class="box rounded-1 border overflow-hidden">
+					<div class="box-header p-3 bg-white border-bottom">
+						<h4 class="fw-semibold mb-0 text-uppercase text-primary">Contact <span class="text-black">Details</span></h4>
+					</div>
+					<div class="box-body p-3 bg-light-subtle">
+						<form id="checkout-form" method="POST" asp-controller="Home" asp-action="CheckoutPost" autocomplete="off">
+							<input type="hidden" asp-for="SelectedSeats" id="SelectedSeats" />
+							<div class="row g-2 mb-2">
+								<div class="col-lg-12">
+									<label asp-for="FirstName" class="form-label fw-medium">First name <span class="text-danger">*</span></label>
+									<div class="position-relative">
+										<input asp-for="FirstName" type="text" class="form-control form-control-lg" placeholder="Enter your first name here">
+										<div class="form-control-icon">
+											<i class='bx bx-user'></i>
+										</div>
+									</div>
+									<span asp-validation-for="FirstName" class="text-danger d-block mt-2"></span>
+								</div>
+								<div class="col-lg-12">
+									<label asp-for="LastName" class="form-label fw-medium">Last name <span class="text-danger">*</span></label>
+									<div class="position-relative">
+										<input asp-for="LastName" type="text" class="form-control form-control-lg" placeholder="Enter your last name here">
+										<div class="form-control-icon">
+											<i class='bx bx-user'></i>
+										</div>
+									</div>
+									<span asp-validation-for="LastName" class="text-danger d-block mt-2"></span>
+								</div>
+							</div>
+							@*<div class="mb-3">
+								<label asp-for="Email" class="form-label fw-medium">Email address <span class="text-danger">*</span></label>
+								<div class="position-relative">
+									<input asp-for="Email" type="email" class="form-control form-control-lg" placeholder="Enter your email address here">
+									<div class="form-control-icon">
+										<i class='bx bx-envelope'></i>
+									</div>
+								</div>
+								<span asp-validation-for="Email" class="text-danger d-block mt-2"></span>
+							</div>*@
+							<div class="d-grid">
+								<input type="submit" value="Pay" class="btn btn-lg btn-primary btn-block text-uppercase fw-semibold">
+							</div>
+						</form>
+					</div>
+				</div>
+			</div>
+			<div class="col-md-5 col-lg-3 order-2">
+				<div class="box rounded-1 border">
+					<div class="box-header p-3 bg-white border-bottom-dashed rounded-1">
+						<h5 class="fw-semibold mb-0 text-uppercase text-primary">Ticket <span class="text-black">Details</span></h5>
+					</div>
+					<div class="box-body bg-light-subtle rounded-1 rounded-top-0 ticket">
+						<div class="row gx-1 align-items-center">
+							<div class="col-12 d-none">
+								<div class="movie-poster">
+									<img src="@ViewBag.MPoster" alt="" asp-append-version="true">
+								</div>
+							</div>
+							<div class="col-12">
+								<div class="p-3">
+									<h6 class="mb-4 fw-medium text-truncate text-uppercase"><span class="me-2" style="color:#ff595e;"><i class="fa-solid fa-film"></i></span>@ViewBag.MTitle</h6>
+									<h6 class="mb-4 fw-medium"><span class="me-2" style="color:#ffca3a;"><i class="fa-regular fa-calendar"></i></span>@ViewBag.Showdate</h6>
+									<h6 class="mb-4 fw-medium"><span class="me-2" style="color:#8ac926;"><i class="fa-regular fa-clock"></i></span>@ViewBag.Showtime</h6>
+									<h6 class="mb-4 fw-medium"><span class="me-2" style="color:#0d6efd;"><i class="fa-solid fa-chair"></i></span><span id="seat-labels-display">None Selected</span></h6>
+									<div class="d-flex justify-content-between align-items-center border-top pt-3 mt-4">
+										<h5 class="mb-0 fw-bold" id="ticket-qty">0x Seats</h5>
+										<h4 class="mb-0 fw-bold text-success" id="ticket-price">0 ETB</h4>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+@section Scripts {
+	<partial name="_ValidationScriptsPartial" />
+	<script>
+		const showtimeId = @ViewBag.ShowtimeId;
+		const showdateStr = "@ViewBag.Showdate";
+		let selectedSeats = [];
+		const pricePerSeat = 100; // ETB
+
+		document.addEventListener("DOMContentLoaded", async function () {
+			const container = document.getElementById("seat-map-container");
+			try {
+				const response = await fetch(`/api/Booking/GetSeatLayout?showtimeId=${showtimeId}&showdateStr=${encodeURIComponent(showdateStr)}`);
+				if (!response.ok) throw new Error("API error");
+				const data = await response.json();
+				
+				let html = '<div class="screen-curve"></div>';
+				
+				data.seats.forEach(rowGroup => {
+					html += `<div class="seat-row"><div class="seat-row-label">${rowGroup.row}</div>`;
+					rowGroup.items.forEach(seat => {
+						let seatClass = seat.status === "Booked" ? "booked" : "available";
+						html += `<div class="seat ${seatClass}" data-id="${seat.id}" data-label="${rowGroup.row}${seat.number}">${seat.number}</div>`;
+					});
+					html += `<div style="width: 30px;"></div></div>`;
+				});
+				
+				container.innerHTML = html;
+				
+				document.querySelectorAll('.seat.available').forEach(el => {
+					el.addEventListener('click', function() {
+						const seatId = this.getAttribute('data-id');
+						const seatLabel = this.getAttribute('data-label');
+						if(this.classList.contains('selected')) {
+							this.classList.remove('selected');
+							selectedSeats = selectedSeats.filter(s => s.id !== seatId);
+						} else {
+							this.classList.add('selected');
+							selectedSeats.push({ id: seatId, label: seatLabel });
+						}
+						updateCart();
+					});
+				});
+			} catch (error) {
+				console.error(error);
+				container.innerHTML = '<div class="alert alert-danger m-4">Failed to load seat layout.</div>';
+			}
+
+			document.getElementById('checkout-form').addEventListener('submit', function(e) {
+				if(selectedSeats.length === 0) {
+					e.preventDefault();
+					alert("Please securely select your seats from the map before paying.");
+				}
+			});
+		});
+		
+		function updateCart() {
+			const count = selectedSeats.length;
+			const total = count * pricePerSeat;
+			document.getElementById('SelectedSeats').value = selectedSeats.map(s => s.id).join(',');
+			document.getElementById('ticket-qty').innerText = count + "x Seat" + (count !== 1 ? 's' : '');
+			document.getElementById('ticket-price').innerText = total + " ETB";
+			document.getElementById('seat-labels-display').innerText = count > 0 ? selectedSeats.map(s => s.label).join(', ') : "None Selected";
+		}
+	</script>
+}

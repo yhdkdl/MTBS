@@ -1,0 +1,31 @@
+@model CineAimane.Models.Screen
+
+@{
+    ViewData["Title"] = "Create Screen";
+}
+<partial name="_AdminNavbarPartial" />
+<div class="padding-top min-vh-100">
+	<div class="container my-4">
+		<div class="section-title d-flex align-items-center gap-4 mb-3" data-aos="fade-up">
+			<h2 class="text-uppercase fw-bold flex-shrink-0 mb-0">@ViewData["Title"]</h2>
+			<div class="line"></div>
+		</div>
+		<form asp-action="Create" class="movie-form" autocomplete="off">
+			<div class="row g-3">
+				<div class="col-lg-4 col-md-6">
+					<label asp-for="Name" class="form-label fw-semibold">Screen Name <span class="text-danger">*</span></label>
+					<input asp-for="Name" class="form-control form-control-lg" placeholder="e.g. IMAX Hall 1" required />
+					<span asp-validation-for="Name" class="text-danger d-block mt-2"></span>
+				</div>
+                <div class="col-12 mt-4">
+					<button type="submit" class="btn btn-lg btn-primary text-uppercase fw-semibold">Add Screen</button>
+                    <a asp-action="Index" class="btn btn-lg btn-secondary text-uppercase fw-semibold ms-2">Cancel</a>
+				</div>
+			</div>
+		</form>
+	</div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+}
