@@ -1,21 +1,28 @@
 using BarcodeLib;
 using CineAimane.Data;
+using CineAimane.Helpers.Payments;
 using CineAimane.Models;
 using CineAimane.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
-using Stripe.Checkout;
 using System.Drawing;
+using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace CineAimane.Controllers
 {
 	public class HomeController : Controller
 	{
 		private readonly CineAimaneDbContext _context;
-		public HomeController(CineAimaneDbContext context)
+		private readonly IChapaService _chapaService;
+		private readonly ILogger<HomeController> _logger;
+
+		public HomeController(CineAimaneDbContext context, IChapaService chapaService, ILogger<HomeController> logger)
 		{
 			_context = context;
+			_chapaService = chapaService;
+			_logger = logger;
 		}
 		public IActionResult Index()
 		{
@@ -77,159 +84,318 @@ namespace CineAimane.Controllers
 		}
 		[HttpPost]
 		[ValidateAntiForgeryToken]
-		public IActionResult CheckoutPost(CheckoutViewModel checkoutViewModel)
+		public async Task<IActionResult> CheckoutPost(CheckoutViewModel checkoutViewModel)
 		{
-			if (ModelState.IsValid)
+			if (!ModelState.IsValid)
 			{
-				var seatIds = checkoutViewModel.SelectedSeats.Split(',').Select(int.Parse).ToList();
-				var showtimeId = HttpContext.Session.GetInt32("ShowtimeId");
-				var showdateStr = HttpContext.Session.GetString("Showdate");
-				
-				// 1. Pre-Payment Concurrency Check
-				if (showtimeId.HasValue && DateTime.TryParse(showdateStr, out DateTime dt))
+				var showtimeIdForModel = HttpContext.Session.GetInt32("ShowtimeId");
+				var showdateStrForModel = HttpContext.Session.GetString("Showdate");
+				if (showtimeIdForModel.HasValue && DateTime.TryParse(showdateStrForModel, out DateTime showdateForModel))
 				{
-					var existingShowdate = _context.Showdates.FirstOrDefault(s => s.Date == dt && s.ShowtimeId == showtimeId.Value);
-					if (existingShowdate != null)
-					{
-						bool anyTaken = _context.ReservationSeats.Any(rs => rs.Reservation.ShowdateId == existingShowdate.Id && seatIds.Contains(rs.SeatId));
-						if (anyTaken)
-						{
-							ModelState.AddModelError(string.Empty, "Sorry! One or more of your selected seats were just taken. Please choose different seats.");
-							var selectedMovie = _context.Showtimes.Find(showtimeId)?.MovieId;
-							ViewBag.MTitle = _context.Movies.Find(selectedMovie)?.Title;
-							ViewBag.MPoster = _context.Movies.Find(selectedMovie)?.Poster;
-							ViewBag.Showtime = _context.Showtimes.Find(showtimeId)?.Time;
-							ViewBag.Showdate = dt.ToString("MM/dd/yyyy");
-							ViewBag.ShowtimeId = showtimeId;
-							return View(checkoutViewModel);
-						}
-					}
+					PopulateCheckoutViewBags(showtimeIdForModel.Value, showdateForModel);
+				}
+				return View("Checkout", checkoutViewModel);
+			}
+
+			var seatIds = checkoutViewModel.SelectedSeats
+				.Split(',', StringSplitOptions.RemoveEmptyEntries)
+				.Where(value => int.TryParse(value, out _))
+				.Select(int.Parse)
+				.Distinct()
+				.ToList();
+
+			if (!seatIds.Any())
+			{
+				ModelState.AddModelError(string.Empty, "Please select at least one seat.");
+				var showtimeIdForModel = HttpContext.Session.GetInt32("ShowtimeId");
+				var showdateStrForModel = HttpContext.Session.GetString("Showdate");
+				if (showtimeIdForModel.HasValue && DateTime.TryParse(showdateStrForModel, out DateTime showdateForModel))
+				{
+					PopulateCheckoutViewBags(showtimeIdForModel.Value, showdateForModel);
+				}
+				return View("Checkout", checkoutViewModel);
+			}
+
+			var showtimeId = HttpContext.Session.GetInt32("ShowtimeId");
+			var showdateStr = HttpContext.Session.GetString("Showdate");
+			if (!showtimeId.HasValue || !DateTime.TryParse(showdateStr, out DateTime showdateValue))
+			{
+				return RedirectToAction(nameof(Index));
+			}
+
+			var existingShowdate = _context.Showdates.FirstOrDefault(s => s.Date == showdateValue && s.ShowtimeId == showtimeId.Value);
+			if (existingShowdate != null)
+			{
+				bool anyTaken = _context.ReservationSeats.Any(rs => rs.Reservation.ShowdateId == existingShowdate.Id && seatIds.Contains(rs.SeatId));
+				if (anyTaken)
+				{
+					ModelState.AddModelError(string.Empty, "Sorry! One or more of your selected seats were just taken. Please choose different seats.");
+					PopulateCheckoutViewBags(showtimeId.Value, showdateValue);
+					return View("Checkout", checkoutViewModel);
+				}
+			}
+
+			HttpContext.Session.SetString("FirstName", checkoutViewModel.FirstName);
+			HttpContext.Session.SetString("LastName", checkoutViewModel.LastName);
+			HttpContext.Session.SetString("Email", checkoutViewModel.Email);
+			HttpContext.Session.SetString("SelectedSeats", string.Join(',', seatIds));
+
+			var amount = (seatIds.Count * 100m).ToString("0.00", CultureInfo.InvariantCulture);
+			var txRef = $"CA-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid():N}";
+			HttpContext.Session.SetString("PaymentTxRef", txRef);
+
+			var showtime = _context.Showtimes.FirstOrDefault(s => s.Id == showtimeId.Value);
+			if (showtime == null)
+			{
+				return RedirectToAction(nameof(Index));
+			}
+
+			var movieTitle = _context.Movies.FirstOrDefault(m => m.Id == showtime.MovieId)?.Title ?? "Cinema Booking";
+			var chapaTitle = ToChapaTitle(movieTitle);
+			var chapaDescription = ToChapaDescription($"Seat reservation for {movieTitle}");
+			var callbackUrl = Url.Action(nameof(ChapaCallback), "Home", null, Request.Scheme) ?? string.Empty;
+			var returnUrl = Url.Action(nameof(ChapaCallback), "Home", null, Request.Scheme) ?? string.Empty;
+
+			var initializeResult = await _chapaService.InitializePaymentAsync(new ChapaInitializeRequest
+			{
+				Amount = amount,
+				Currency = "ETB",
+				Email = checkoutViewModel.Email,
+				FirstName = checkoutViewModel.FirstName,
+				LastName = checkoutViewModel.LastName,
+				TxRef = txRef,
+				CallbackUrl = callbackUrl,
+				ReturnUrl = returnUrl,
+				Title = chapaTitle,
+				Description = chapaDescription
+			});
+
+			if (!initializeResult.Success || string.IsNullOrWhiteSpace(initializeResult.CheckoutUrl))
+			{
+				_logger.LogWarning(
+					"Chapa initialize did not return checkout URL. TxRef: {TxRef}. Message: {Message}. Details: {Details}",
+					txRef,
+					initializeResult.Message,
+					initializeResult.DebugDetails);
+
+				ModelState.AddModelError(
+					string.Empty,
+					$"Unable to start Chapa checkout: {initializeResult.Message}");
+				PopulateCheckoutViewBags(showtimeId.Value, showdateValue);
+				return View("Checkout", checkoutViewModel);
+			}
+
+			return Redirect(initializeResult.CheckoutUrl);
+		}
+
+		[HttpGet]
+		public async Task<IActionResult> ChapaCallback(string? tx_ref, string? trx_ref, string? status)
+		{
+			var sessionTxRef = HttpContext.Session.GetString("PaymentTxRef");
+			if (string.IsNullOrWhiteSpace(sessionTxRef))
+			{
+				return RedirectToMovieWithError("Payment session expired or invalid. Please book again.");
+			}
+
+			if (!string.IsNullOrWhiteSpace(tx_ref) && !string.Equals(sessionTxRef, tx_ref, StringComparison.OrdinalIgnoreCase))
+			{
+				_logger.LogWarning(
+					"Chapa callback tx_ref mismatch. SessionTxRef: {SessionTxRef}, QueryTxRef: {QueryTxRef}, TrxRef: {TrxRef}",
+					sessionTxRef,
+					tx_ref,
+					trx_ref);
+
+				return RedirectToMovieWithError("Payment callback reference mismatch.");
+			}
+
+			_logger.LogInformation(
+				"Received Chapa callback. SessionTxRef: {SessionTxRef}, QueryTxRef: {QueryTxRef}, TrxRef: {TrxRef}, Status: {Status}",
+				sessionTxRef,
+				tx_ref,
+				trx_ref,
+				status);
+
+			if (!string.IsNullOrWhiteSpace(status) && !string.Equals(status, "success", StringComparison.OrdinalIgnoreCase))
+			{
+				return RedirectToMovieWithError("Payment was cancelled or failed.");
+			}
+
+			var verifyResult = await _chapaService.VerifyPaymentAsync(sessionTxRef);
+			if (!verifyResult.Success)
+			{
+				_logger.LogWarning(
+					"Chapa verification failed. TxRef: {TxRef}. Message: {Message}. Details: {Details}",
+					sessionTxRef,
+					verifyResult.Message,
+					verifyResult.DebugDetails);
+
+				return RedirectToMovieWithError($"Payment verification failed: {verifyResult.Message}");
+			}
+
+			var finalizeResult = FinalizeReservationFromSession();
+			if (!finalizeResult.Success || finalizeResult.Ticket == null)
+			{
+				return RedirectToMovieWithError(finalizeResult.ErrorMessage ?? "Booking failed after payment verification.");
+			}
+
+			HttpContext.Session.Clear();
+			return View("Ticket", finalizeResult.Ticket);
+		}
+
+		[HttpGet]
+		public IActionResult Ticket(int id)
+		{
+			var reservation = _context.Reservations
+				.Include(r => r.Showdate)
+				.ThenInclude(sd => sd.Showtime)
+				.ThenInclude(st => st.Movie)
+				.FirstOrDefault(r => r.Id == id);
+
+			if (reservation == null)
+			{
+				return NotFound();
+			}
+
+			var ticketViewModel = new TicketViewModel
+			{
+				TicketNumber = reservation.Id,
+				FullName = $"{reservation.FirstName} {reservation.LastName}",
+				MovieTitle = reservation.Showdate.Showtime.Movie.Title,
+				Date = reservation.Showdate.Date,
+				Time = reservation.Showdate.Showtime.Time,
+			};
+
+			return View(ticketViewModel);
+		}
+
+		private void PopulateCheckoutViewBags(int showtimeId, DateTime showdate)
+		{
+			var showtime = _context.Showtimes.FirstOrDefault(s => s.Id == showtimeId);
+			if (showtime == null)
+			{
+				return;
+			}
+
+			var movie = _context.Movies.FirstOrDefault(m => m.Id == showtime.MovieId);
+			ViewBag.MTitle = movie?.Title;
+			ViewBag.MPoster = movie?.Poster;
+			ViewBag.Showtime = showtime.Time;
+			ViewBag.Showdate = showdate.ToString("MM/dd/yyyy");
+			ViewBag.ShowtimeId = showtimeId;
+		}
+
+		private IActionResult RedirectToMovieWithError(string message)
+		{
+			TempData["Info"] = message;
+			var showtimeId = HttpContext.Session.GetInt32("ShowtimeId");
+			if (showtimeId.HasValue)
+			{
+				var movieId = _context.Showtimes.FirstOrDefault(s => s.Id == showtimeId.Value)?.MovieId;
+				if (movieId.HasValue)
+				{
+					return RedirectToAction(nameof(Movie), new { id = movieId.Value });
+				}
+			}
+
+			return RedirectToAction(nameof(Index));
+		}
+
+		private (bool Success, string? ErrorMessage, TicketViewModel? Ticket) FinalizeReservationFromSession()
+		{
+			using var transaction = _context.Database.BeginTransaction();
+			try
+			{
+				var showtimeId = HttpContext.Session.GetInt32("ShowtimeId");
+				var showdateValue = HttpContext.Session.GetString("Showdate");
+				var firstName = HttpContext.Session.GetString("FirstName");
+				var lastName = HttpContext.Session.GetString("LastName");
+				var email = HttpContext.Session.GetString("Email");
+				var selectedSeats = HttpContext.Session.GetString("SelectedSeats");
+
+				if (!showtimeId.HasValue || string.IsNullOrWhiteSpace(showdateValue) || !DateTime.TryParse(showdateValue, out DateTime showdateDate))
+				{
+					return (false, "Missing booking details in session.", null);
 				}
 
-				HttpContext.Session.SetString("FirstName", checkoutViewModel.FirstName);
-				HttpContext.Session.SetString("LastName", checkoutViewModel.LastName);
-				HttpContext.Session.SetString("SelectedSeats", checkoutViewModel.SelectedSeats);
+				var seatIds = selectedSeats?
+					.Split(',', StringSplitOptions.RemoveEmptyEntries)
+					.Where(value => int.TryParse(value, out _))
+					.Select(int.Parse)
+					.Distinct()
+					.ToList() ?? new List<int>();
 
-				int quantity = seatIds.Count;
-				long unitAmount = 10000; // 100 ETB in cents (Chapa integration later)
-				var options = new SessionCreateOptions
+				if (!seatIds.Any())
 				{
-					LineItems = new List<SessionLineItemOptions>
-					{
-						new SessionLineItemOptions
-						{
-							PriceData = new SessionLineItemPriceDataOptions
-							{
-								UnitAmount = unitAmount,
-								Currency = "etb",
-								ProductData = new SessionLineItemPriceDataProductDataOptions
-								{
-									Name = _context.Movies.Find(_context.Showtimes.Find(HttpContext.Session.GetInt32("ShowtimeId"))?.MovieId)?.Title,
-								},
-							},
-							Quantity = quantity,
-						},
-					},
-					Mode = "payment",
-					SuccessUrl = "https://localhost:44315/Home/Ticket",
-					CancelUrl = "https://localhost:44315/Home/Movie/" + _context.Showtimes.Find(HttpContext.Session.GetInt32("ShowtimeId"))?.MovieId,
-				};
-				var service = new SessionService();
-				Session session = service.Create(options);
-				HttpContext.Session.SetString("SessionId", session.Id);
-				Response.Headers.Add("Location", session.Url);
-				return new StatusCodeResult(303);
-			}
-			return View(checkoutViewModel);
-		}
-		public IActionResult Ticket()
-		{
-			if (HttpContext.Session.GetString("SessionId") != null)
-			{
-				var service = new SessionService();
-				Session session = service.Get(HttpContext.Session.GetString("SessionId"));
-				if (session.PaymentStatus.ToLower() == "paid")
-				{
-					using var transaction = _context.Database.BeginTransaction();
-					try
-					{
-						var showdate = _context.Showdates.Where(s => s.Date == DateTime.Parse(HttpContext.Session.GetString("Showdate")) && s.ShowtimeId == HttpContext.Session.GetInt32("ShowtimeId")).FirstOrDefault();
-						
-						// 2. Post-Payment Transaction Validation
-						var selectedSeatsStr = HttpContext.Session.GetString("SelectedSeats");
-						var seatIds = new List<int>();
-						if (!string.IsNullOrEmpty(selectedSeatsStr))
-						{
-							seatIds = selectedSeatsStr.Split(',').Select(int.Parse).ToList();
-							if (showdate != null)
-							{
-								bool criticalConflict = _context.ReservationSeats.Any(rs => rs.Reservation.ShowdateId == showdate.Id && seatIds.Contains(rs.SeatId));
-								if (criticalConflict)
-								{
-									throw new Exception("Critical Concurrency Collision: Seats were booked by another user during the checkout process.");
-								}
-							}
-						}
+					return (false, "No seats were selected for this booking.", null);
+				}
 
-						if (showdate != null)
-						{
-							showdate.Reserved += 1;
-							_context.Showdates.Update(showdate);
-						}
-						else
-						{
-							showdate = new()
-							{
-								Date = DateTime.Parse(HttpContext.Session.GetString("Showdate") ?? DateTime.Now.ToString()),
-								Reserved = 1,
-								ShowtimeId = HttpContext.Session.GetInt32("ShowtimeId") ?? 0,
-							};
-							_context.Showdates.Add(showdate);
-						}
-						Reservation reservation = new()
-						{
-							FirstName = HttpContext.Session.GetString("FirstName") ?? string.Empty,
-							LastName = HttpContext.Session.GetString("LastName") ?? string.Empty,
-							Showdate = showdate,
-							TotalPrice = 0
-						};
-						_context.Reservations.Add(reservation);
-						
-						if (seatIds.Any())
-						{
-							foreach (var seatId in seatIds)
-							{
-								_context.ReservationSeats.Add(new ReservationSeat
-								{
-									Reservation = reservation,
-									SeatId = seatId
-								});
-							}
-							reservation.TotalPrice = seatIds.Count * 100m; // Basic local ETB pricing
-						}
-						
-						_context.SaveChanges();
-						transaction.Commit();
-						
-						TicketViewModel ticketViewModel = new()
-						{
-							TicketNumber = reservation.Id,
-							FullName = HttpContext.Session.GetString("FirstName") + " " + HttpContext.Session.GetString("LastName"),
-							MovieTitle = _context.Movies.First(m => m.Id == _context.Showtimes.First(s => s.Id == HttpContext.Session.GetInt32("ShowtimeId")).MovieId).Title,
-							Date = DateTime.Parse(HttpContext.Session.GetString("Showdate") ?? DateTime.Now.ToString()),
-							Time = _context.Showtimes.First(s => s.Id == HttpContext.Session.GetInt32("ShowtimeId")).Time,
-						};
-						HttpContext.Session.Clear();
-						return View(ticketViewModel);
-					}
-					catch (Exception ex)
+				var showtime = _context.Showtimes.Include(s => s.Movie).FirstOrDefault(s => s.Id == showtimeId.Value);
+				if (showtime == null)
+				{
+					return (false, "Selected showtime is no longer available.", null);
+				}
+
+				var showdate = _context.Showdates.FirstOrDefault(s => s.Date == showdateDate && s.ShowtimeId == showtimeId.Value);
+				if (showdate != null)
+				{
+					bool criticalConflict = _context.ReservationSeats.Any(rs => rs.Reservation.ShowdateId == showdate.Id && seatIds.Contains(rs.SeatId));
+					if (criticalConflict)
 					{
 						transaction.Rollback();
-						// In reality, you'd integrate an automated refund to the gateway here
-						return Content("Booking Failed: " + ex.Message + " A refund will be initiated.");
+						return (false, "One or more seats were booked by someone else during payment. Please choose new seats.", null);
 					}
+
+					showdate.Reserved += seatIds.Count;
+					_context.Showdates.Update(showdate);
+				}
+				else
+				{
+					showdate = new Showdate
+					{
+						Date = showdateDate,
+						Reserved = seatIds.Count,
+						ShowtimeId = showtimeId.Value,
+					};
+					_context.Showdates.Add(showdate);
+				}
+
+				var reservation = new Reservation
+				{
+					FirstName = firstName ?? string.Empty,
+					LastName = lastName ?? string.Empty,
+					Email = email,
+					Showdate = showdate,
+					TotalPrice = seatIds.Count * 100m
+				};
+				_context.Reservations.Add(reservation);
+
+				foreach (var seatId in seatIds)
+				{
+					_context.ReservationSeats.Add(new ReservationSeat
+					{
+						Reservation = reservation,
+						SeatId = seatId
+					});
+				}
+
+				_context.SaveChanges();
+				transaction.Commit();
+
+				return (true, null, new TicketViewModel
+				{
+					TicketNumber = reservation.Id,
+					FullName = $"{reservation.FirstName} {reservation.LastName}",
+					MovieTitle = showtime.Movie.Title,
+					Date = showdateDate,
+					Time = showtime.Time,
+				});
 			}
-			return NotFound();
+			catch (Exception ex)
+			{
+				transaction.Rollback();
+				_logger.LogError(ex, "Booking finalization failed after Chapa verification.");
+				return (false, "Booking failed after payment verification. Please contact support.", null);
+			}
 		}
 		public IActionResult GenerateBarcode(string toEncode)
 		{
@@ -242,6 +408,35 @@ namespace CineAimane.Controllers
 			using MemoryStream memoryStream = new();
 			image.Save(memoryStream, System.Drawing.Imaging.ImageFormat.Png);
 			return memoryStream.ToArray();
+		}
+
+		private static string ToChapaTitle(string text)
+		{
+			return ToChapaSafeText(text, maxLength: 16, fallback: "CineAimane");
+		}
+
+		private static string ToChapaDescription(string text)
+		{
+			return ToChapaSafeText(text, maxLength: 80, fallback: "Seat reservation");
+		}
+
+		private static string ToChapaSafeText(string text, int maxLength, string fallback)
+		{
+			var candidate = string.IsNullOrWhiteSpace(text) ? fallback : text;
+			candidate = Regex.Replace(candidate, @"[^A-Za-z0-9\-_. ]", " ");
+			candidate = Regex.Replace(candidate, @"\s+", " ").Trim();
+
+			if (string.IsNullOrWhiteSpace(candidate))
+			{
+				candidate = fallback;
+			}
+
+			if (candidate.Length > maxLength)
+			{
+				candidate = candidate[..maxLength].Trim();
+			}
+
+			return candidate;
 		}
 	}
 }

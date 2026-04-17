@@ -1,9 +1,9 @@
 using CineAimane.Data;
 using CineAimane.Helpers;
 using CineAimane.Helpers.EmailSenderHelper;
+using CineAimane.Helpers.Payments;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Stripe;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -43,7 +43,8 @@ builder.Services.Configure<EmailConfiguration>(builder.Configuration.GetSection(
 
 builder.Services.AddSingleton<IEmailService, EmailService>();
 
-builder.Services.Configure<StripeSettings>(builder.Configuration.GetSection("StripeSettings"));
+builder.Services.Configure<ChapaSettings>(builder.Configuration.GetSection("ChapaSettings"));
+builder.Services.AddHttpClient<IChapaService, ChapaService>();
 
 var app = builder.Build();
 
@@ -59,8 +60,6 @@ app.UseHttpsRedirection();
 app.UseStaticFiles();
 
 app.UseRouting();
-
-StripeConfiguration.ApiKey = builder.Configuration.GetSection("StripeSettings:SecretKey").Get<string>();
 
 app.UseAuthentication();
 app.UseAuthorization();
