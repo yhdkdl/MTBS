@@ -1,53 +1,131 @@
-# CINEMA BOOKING WEB APPLICATION 🎬
+# CINEMA BOOKING WEB APPLICATION
 
-A personal project built with ASP.NET Core and SQL Server that allows users to search for movies, select showtimes, and complete secure online bookings. The application includes a Stripe payment integration and an admin panel for managing the movie catalog.
+An ASP.NET Core MVC cinema booking system with dynamic seat selection, per-seat pricing, transaction-safe reservation logic, and Chapa payment integration.
 
-## FEATURES ✨
+## Current Status
 
-- **Movie Search** — Browse and search the movie catalog by title and genre.
-- **Showtime Selection** — Choose from available showtimes and screening dates.
-- **Secure Payment** — Complete bookings with integrated Stripe payment processing.
-- **Booking Management** — View and manage reservations from a dedicated user interface.
-- **Admin Panel** — Add, edit, and delete movies, showtimes, and screening dates.
+This repository currently includes:
 
-## TECHNOLOGIES 🚀
+- Movie browsing/search and showtime selection.
+- Dynamic seat map rendering per showtime/screen.
+- Screen and seat management (admin).
+- Front-row VIP seat rule during seat generation.
+- Seat-level pricing:
+  - `VIP` = `150 ETB`
+  - `Standard` = `100 ETB`
+- Checkout and ticket totals based on selected seat types.
+- Chapa payment initialization, callback handling, and verification.
+- Transaction-based booking finalization to reduce double-booking risk.
 
-- **ASP.NET Core** — Framework for building the web application backend.
-- **SQL Server** — Relational database for storing movies, showtimes, and bookings.
-- **Stripe** — Payment processing integration for secure online transactions.
-- **HTML/CSS/JavaScript** — Frontend markup, styling, and interactivity.
-- **Bootstrap** — Responsive UI component library.
+## Tech Stack
 
-## DEMO 🎬
+- ASP.NET Core MVC (.NET 6)
+- Entity Framework Core + SQL Server
+- ASP.NET Core Identity
+- Vanilla JavaScript + Razor Views
+- Chapa API (test mode)
 
-Watch the demo on [YouTube](https://youtu.be/md3oHAhkOto).
+## Payment Gateway
 
-## INSTALLATION ⚙️
+Stripe has been replaced with **Chapa**.
 
-> This guide assumes you have Visual Studio, the .NET SDK, and SQL Server installed.
+Configured keys are read from:
 
-1. Clone the repository and open `CineAimane.sln` in Visual Studio.
-2. Open `appsettings.json` and update the following values:
-   - Connection string pointing to your SQL Server instance.
-   - `PublishableKey` and `SecretKey` with your Stripe API keys from the [Stripe Dashboard](https://dashboard.stripe.com/).
-3. Import `CineAimane.sql` into SQL Server to create the schema and load the sample movie data.
-4. Build and run the project from Visual Studio.
+- `ChapaSettings:SecretKey`
+- `ChapaSettings:BaseUrl`
 
-## CONTRIBUTING 🤝
+The default API base URL is:
 
-Contributions are welcome! To contribute:
+- `https://api.chapa.co/v1/`
 
-1. Fork the repository.
-2. Create a new branch (`git checkout -b feature/my-new-feature`).
-3. Make your changes.
-4. Commit your changes (`git commit -am 'Add feature description'`).
-5. Push to the branch (`git push origin feature/my-new-feature`).
-6. Open a Pull Request.
+## Important Security Note
 
-## LICENSE 📄
+Do **not** commit real payment keys.
+
+Recommended local setup:
+
+1. Keep `CineAimane/appsettings.json` with a placeholder/empty secret.
+2. Store your real key in user-secrets:
+
+```powershell
+cd CineAimane
+dotnet user-secrets set "ChapaSettings:SecretKey" "YOUR_CHAPA_TEST_SECRET"
+dotnet user-secrets list
+```
+
+If a key was ever committed, rotate it immediately in Chapa dashboard.
+
+## Local Setup
+
+1. Clone the repository.
+2. Configure SQL Server connection string in `CineAimane/appsettings.json`.
+3. Apply database migrations (or import existing SQL script if preferred).
+4. Configure Chapa secret key using user-secrets.
+5. Run the app:
+
+```powershell
+cd CineAimane
+dotnet run
+```
+
+The app listens on:
+
+- `http://localhost:5000`
+- `https://localhost:5001`
+
+## Running Notes (Windows App Control)
+
+On some machines, Windows Application Control may block generated apphost executables.
+
+This project is configured with:
+
+- `<UseAppHost>false</UseAppHost>`
+
+in `CineAimane/CineAimane.csproj` to avoid launching the blocked `.exe` path.
+
+If you get a build copy-lock error (`CineAimane.dll` in use), stop any running app instance first (Ctrl+C), then rerun build/run.
+
+## Seat Management and VIP Rule
+
+Seat generation is available in the admin screens module.
+
+- Endpoint/action: `ScreensController.GenerateSeats`
+- Rule implemented: first generated row is marked `VIP`; all other rows are `Standard`.
+
+Note: existing screens keep existing seat types until seats are regenerated.
+
+## Booking and Ticket Flow
+
+1. User selects seats from interactive map.
+2. UI shows dynamic total based on actual selected seats.
+3. Server computes final amount from seat types before payment initialization.
+4. Chapa checkout redirects user back via callback URL.
+5. Server verifies transaction and finalizes booking in a DB transaction.
+6. Ticket view displays dynamic details:
+   - Movie
+   - Date/time
+   - Selected seat labels
+   - Final paid total
+
+## Chapa Callback Testing (ngrok)
+
+For local callback testing, expose localhost using ngrok and start booking from ngrok URL (not localhost):
+
+```powershell
+ngrok http https://localhost:5001
+```
+
+Why: session and callback domain must stay consistent.
+
+## Known Warnings
+
+You may see warnings such as:
+
+- `NETSDK1138` (.NET 6 out of support)
+- nullable reference warnings (`CS8618`)
+
+These do not necessarily block runtime, but should be cleaned up incrementally.
+
+## License
 
 This project is licensed under the [MIT License](LICENSE).
-
-## CONTACT 📧
-
-For any questions or feedback, reach out at [contact@aimanecouissi.com](mailto:contact@aimanecouissi.com).
