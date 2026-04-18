@@ -128,7 +128,6 @@
 		const showtimeId = @ViewBag.ShowtimeId;
 		const showdateStr = "@ViewBag.Showdate";
 		let selectedSeats = [];
-		const pricePerSeat = 100; // ETB
 
 		document.addEventListener("DOMContentLoaded", async function () {
 			const container = document.getElementById("seat-map-container");
@@ -143,7 +142,7 @@
 					html += `<div class="seat-row"><div class="seat-row-label">${rowGroup.row}</div>`;
 					rowGroup.items.forEach(seat => {
 						let seatClass = seat.status === "Booked" ? "booked" : "available";
-						html += `<div class="seat ${seatClass}" data-id="${seat.id}" data-label="${rowGroup.row}${seat.number}">${seat.number}</div>`;
+						html += `<div class="seat ${seatClass}" data-id="${seat.id}" data-label="${rowGroup.row}${seat.number}" data-price="${seat.price}">${seat.number}</div>`;
 					});
 					html += `<div style="width: 30px;"></div></div>`;
 				});
@@ -154,12 +153,13 @@
 					el.addEventListener('click', function() {
 						const seatId = this.getAttribute('data-id');
 						const seatLabel = this.getAttribute('data-label');
+						const seatPrice = Number(this.getAttribute('data-price'));
 						if(this.classList.contains('selected')) {
 							this.classList.remove('selected');
 							selectedSeats = selectedSeats.filter(s => s.id !== seatId);
 						} else {
 							this.classList.add('selected');
-							selectedSeats.push({ id: seatId, label: seatLabel });
+							selectedSeats.push({ id: seatId, label: seatLabel, price: seatPrice });
 						}
 						updateCart();
 					});
@@ -179,7 +179,7 @@
 		
 		function updateCart() {
 			const count = selectedSeats.length;
-			const total = count * pricePerSeat;
+			const total = selectedSeats.reduce((sum, seat) => sum + seat.price, 0);
 			document.getElementById('SelectedSeats').value = selectedSeats.map(s => s.id).join(',');
 			document.getElementById('ticket-qty').innerText = count + "x Seat" + (count !== 1 ? 's' : '');
 			document.getElementById('ticket-price').innerText = total + " ETB";

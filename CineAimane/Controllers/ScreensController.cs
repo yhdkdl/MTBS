@@ -79,7 +79,7 @@ namespace CineAimane.Controllers
                         ScreenId = screenId,
                         Row = rowName,
                         Number = c,
-                        SeatType = "Standard"
+                        SeatType = r == 0 ? "VIP" : "Standard"
                     });
                 }
             }
