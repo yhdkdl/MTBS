@@ -59,9 +59,16 @@ If a key was ever committed, rotate it immediately in Chapa dashboard.
 
 1. Clone the repository.
 2. Configure SQL Server connection string in `CineAimane/appsettings.json`.
-3. Apply database migrations (or import existing SQL script if preferred).
-4. Configure Chapa secret key using user-secrets.
-5. Run the app:
+3. Initialize the database using the transferable SQL script:
+   - File: `database/CineAimane_Setup.sql`
+   - Run it in SQL Server Management Studio (SSMS) against your SQL Server instance.
+   - The script will:
+     - create `CineAimane_Dev` if it does not exist
+     - apply all EF Core migrations idempotently
+  - seed starter movie records from `CineAimane.sql` when `Movies` is empty
+4. (Optional alternative) Apply migrations from code with `dotnet ef database update`.
+5. Configure Chapa secret key using user-secrets.
+6. Run the app:
 
 ```powershell
 cd CineAimane
@@ -72,6 +79,19 @@ The app listens on:
 
 - `http://localhost:5000`
 - `https://localhost:5001`
+
+## Transferable SQL File
+
+For teammate onboarding or fresh-machine setup, use:
+
+- `database/CineAimane_Setup.sql`
+
+This script is generated from the current EF Core migration history and is safe to re-run.
+
+Starter movie seed behavior:
+
+- The setup script includes a `STARTER_MOVIES_SEED_BLOCK`.
+- Seed data is inserted only if `[dbo].[Movies]` exists and has no rows.
 
 ## Running Notes (Windows App Control)
 
