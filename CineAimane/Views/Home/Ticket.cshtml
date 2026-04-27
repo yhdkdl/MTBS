@@ -26,7 +26,8 @@
 									<h6 class="mb-4 fw-medium text-truncate text-uppercase"><span class="me-2" style="color:#ff595e;"><i class="fa-solid fa-film"></i></span>@Model.MovieTitle</h6>
 									<h6 class="mb-4 fw-medium"><span class="me-2" style="color:#ffca3a;"><i class="fa-regular fa-calendar"></i></span>@Model.Date.ToShortDateString()</h6>
 									<h6 class="mb-4 fw-medium"><span class="me-2" style="color:#8ac926;"><i class="fa-regular fa-clock"></i></span>@Model.Time</h6>
-									<h6 class="mb-0 fw-medium"><span class="me-2" style="color:#1982c4;"><i class="fa-solid fa-ticket"></i></span>$5.00</h6>
+									<h6 class="mb-4 fw-medium text-truncate"><span class="me-2" style="color:#0d6efd;"><i class="fa-solid fa-chair"></i></span>@Model.SeatLabels</h6>
+									<h6 class="mb-0 fw-medium"><span class="me-2" style="color:#1982c4;"><i class="fa-solid fa-ticket"></i></span>@Model.TotalPrice.ToString("0.00") ETB</h6>
 								</div>
 							</div>
 						</div>

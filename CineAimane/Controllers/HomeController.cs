@@ -140,7 +140,20 @@ namespace CineAimane.Controllers
 			HttpContext.Session.SetString("Email", checkoutViewModel.Email);
 			HttpContext.Session.SetString("SelectedSeats", string.Join(',', seatIds));
 
-			var amount = (seatIds.Count * 100m).ToString("0.00", CultureInfo.InvariantCulture);
+			var selectedSeats = _context.Seats
+				.Where(s => seatIds.Contains(s.Id))
+				.Select(s => new { s.Id, s.SeatType })
+				.ToList();
+
+			if (selectedSeats.Count != seatIds.Count)
+			{
+				ModelState.AddModelError(string.Empty, "One or more selected seats are invalid. Please select again.");
+				PopulateCheckoutViewBags(showtimeId.Value, showdateValue);
+				return View("Checkout", checkoutViewModel);
+			}
+
+			decimal totalAmount = selectedSeats.Sum(s => string.Equals(s.SeatType, "VIP", StringComparison.OrdinalIgnoreCase) ? 150m : 100m);
+			var amount = totalAmount.ToString("0.00", CultureInfo.InvariantCulture);
 			var txRef = $"CA-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid():N}";
 			HttpContext.Session.SetString("PaymentTxRef", txRef);
 
@@ -249,12 +262,19 @@ namespace CineAimane.Controllers
 				.Include(r => r.Showdate)
 				.ThenInclude(sd => sd.Showtime)
 				.ThenInclude(st => st.Movie)
+				.Include(r => r.ReservationSeats)
+				.ThenInclude(rs => rs.Seat)
 				.FirstOrDefault(r => r.Id == id);
 
 			if (reservation == null)
 			{
 				return NotFound();
 			}
+
+			var seatLabels = reservation.ReservationSeats
+				.Select(rs => $"{rs.Seat.Row}{rs.Seat.Number}")
+				.OrderBy(label => label)
+				.ToList();
 
 			var ticketViewModel = new TicketViewModel
 			{
@@ -263,6 +283,8 @@ namespace CineAimane.Controllers
 				MovieTitle = reservation.Showdate.Showtime.Movie.Title,
 				Date = reservation.Showdate.Date,
 				Time = reservation.Showdate.Showtime.Time,
+				TotalPrice = reservation.TotalPrice,
+				SeatLabels = seatLabels.Any() ? string.Join(", ", seatLabels) : "N/A"
 			};
 
 			return View(ticketViewModel);
@@ -310,14 +332,14 @@ namespace CineAimane.Controllers
 				var firstName = HttpContext.Session.GetString("FirstName");
 				var lastName = HttpContext.Session.GetString("LastName");
 				var email = HttpContext.Session.GetString("Email");
-				var selectedSeats = HttpContext.Session.GetString("SelectedSeats");
+				var selectedSeatsStr = HttpContext.Session.GetString("SelectedSeats");
 
 				if (!showtimeId.HasValue || string.IsNullOrWhiteSpace(showdateValue) || !DateTime.TryParse(showdateValue, out DateTime showdateDate))
 				{
 					return (false, "Missing booking details in session.", null);
 				}
 
-				var seatIds = selectedSeats?
+				var seatIds = selectedSeatsStr?
 					.Split(',', StringSplitOptions.RemoveEmptyEntries)
 					.Where(value => int.TryParse(value, out _))
 					.Select(int.Parse)
@@ -328,6 +350,18 @@ namespace CineAimane.Controllers
 				{
 					return (false, "No seats were selected for this booking.", null);
 				}
+
+				var selectedSeatRecords = _context.Seats
+					.Where(s => seatIds.Contains(s.Id))
+					.Select(s => new { s.Id, s.Row, s.Number, s.SeatType })
+					.ToList();
+
+				if (selectedSeatRecords.Count != seatIds.Count)
+				{
+					return (false, "One or more selected seats are invalid.", null);
+				}
+
+				decimal totalPrice = selectedSeatRecords.Sum(s => string.Equals(s.SeatType, "VIP", StringComparison.OrdinalIgnoreCase) ? 150m : 100m);
 
 				var showtime = _context.Showtimes.Include(s => s.Movie).FirstOrDefault(s => s.Id == showtimeId.Value);
 				if (showtime == null)
@@ -365,7 +399,7 @@ namespace CineAimane.Controllers
 					LastName = lastName ?? string.Empty,
 					Email = email,
 					Showdate = showdate,
-					TotalPrice = seatIds.Count * 100m
+					TotalPrice = totalPrice
 				};
 				_context.Reservations.Add(reservation);
 
@@ -381,6 +415,11 @@ namespace CineAimane.Controllers
 				_context.SaveChanges();
 				transaction.Commit();
 
+				var bookedSeatLabels = selectedSeatRecords
+					.Select(s => $"{s.Row}{s.Number}")
+					.OrderBy(label => label)
+					.ToList();
+
 				return (true, null, new TicketViewModel
 				{
 					TicketNumber = reservation.Id,
@@ -388,6 +427,8 @@ namespace CineAimane.Controllers
 					MovieTitle = showtime.Movie.Title,
 					Date = showdateDate,
 					Time = showtime.Time,
+					TotalPrice = reservation.TotalPrice,
+					SeatLabels = bookedSeatLabels.Any() ? string.Join(", ", bookedSeatLabels) : "N/A"
 				});
 			}
 			catch (Exception ex)
