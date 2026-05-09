@@ -27,7 +27,7 @@ This repository currently includes:
 
 ## Payment Gateway
 
-Stripe has been replaced with **Chapa**.
+
 
 Configured keys are read from:
 
