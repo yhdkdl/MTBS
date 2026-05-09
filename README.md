@@ -76,8 +76,8 @@ dotnet run
 
 The app listens on:
 
-- `http://localhost:9317`
-- `https://localhost:9316`
+- `http://localhost:5000`
+- `https://localhost:5001`
 
 ## Transferable SQL File
 
