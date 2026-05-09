@@ -11,7 +11,6 @@ This repository currently includes:
 - Screen and seat management (admin).
 - Front-row VIP seat rule during seat generation.
 - Seat-level pricing:
-  - `VIP` = `150 ETB`
   - `Standard` = `100 ETB`
 - Checkout and ticket totals based on selected seat types.
 - Chapa payment initialization, callback handling, and verification.
@@ -65,7 +64,7 @@ If a key was ever committed, rotate it immediately in Chapa dashboard.
    - The script will:
      - create `TriangleCinema_Dev` if it does not exist
      - apply all EF Core migrations idempotently
-  - seed starter movie records from `TriangleCinema.sql` when `Movies` is empty
+  - seed starter movie records when `Movies` is empty
 4. (Optional alternative) Apply migrations from code with `dotnet ef database update`.
 5. Configure Chapa secret key using user-secrets.
 6. Run the app:
@@ -77,8 +76,8 @@ dotnet run
 
 The app listens on:
 
-- `http://localhost:5000`
-- `https://localhost:5001`
+- `http://localhost:9317`
+- `https://localhost:9316`
 
 ## Transferable SQL File
 
@@ -132,7 +131,7 @@ Note: existing screens keep existing seat types until seats are regenerated.
 For local callback testing, expose localhost using ngrok and start booking from ngrok URL (not localhost):
 
 ```powershell
-ngrok http https://localhost:5001
+ngrok http https://localhost:9316
 ```
 
 Why: session and callback domain must stay consistent.
