@@ -44,11 +44,11 @@ Do **not** commit real payment keys.
 
 Recommended local setup:
 
-1. Keep `CineAimane/appsettings.json` with a placeholder/empty secret.
+1. Keep `TriangleCinema/appsettings.json` with a placeholder/empty secret.
 2. Store your real key in user-secrets:
 
 ```powershell
-cd CineAimane
+cd TriangleCinema
 dotnet user-secrets set "ChapaSettings:SecretKey" "YOUR_CHAPA_TEST_SECRET"
 dotnet user-secrets list
 ```
@@ -58,20 +58,20 @@ If a key was ever committed, rotate it immediately in Chapa dashboard.
 ## Local Setup
 
 1. Clone the repository.
-2. Configure SQL Server connection string in `CineAimane/appsettings.json`.
+2. Configure SQL Server connection string in `TriangleCinema/appsettings.json`.
 3. Initialize the database using the transferable SQL script:
-   - File: `database/CineAimane_Setup.sql`
+   - File: `database/TriangleCinema_Setup.sql`
    - Run it in SQL Server Management Studio (SSMS) against your SQL Server instance.
    - The script will:
-     - create `CineAimane_Dev` if it does not exist
+     - create `TriangleCinema_Dev` if it does not exist
      - apply all EF Core migrations idempotently
-  - seed starter movie records from `CineAimane.sql` when `Movies` is empty
+  - seed starter movie records from `TriangleCinema.sql` when `Movies` is empty
 4. (Optional alternative) Apply migrations from code with `dotnet ef database update`.
 5. Configure Chapa secret key using user-secrets.
 6. Run the app:
 
 ```powershell
-cd CineAimane
+cd TriangleCinema
 dotnet run
 ```
 
@@ -84,7 +84,7 @@ The app listens on:
 
 For teammate onboarding or fresh-machine setup, use:
 
-- `database/CineAimane_Setup.sql`
+- `database/TriangleCinema_Setup.sql`
 
 This script is generated from the current EF Core migration history and is safe to re-run.
 
@@ -101,9 +101,9 @@ This project is configured with:
 
 - `<UseAppHost>false</UseAppHost>`
 
-in `CineAimane/CineAimane.csproj` to avoid launching the blocked `.exe` path.
+in `TriangleCinema/TriangleCinema.csproj` to avoid launching the blocked `.exe` path.
 
-If you get a build copy-lock error (`CineAimane.dll` in use), stop any running app instance first (Ctrl+C), then rerun build/run.
+If you get a build copy-lock error (`TriangleCinema.dll` in use), stop any running app instance first (Ctrl+C), then rerun build/run.
 
 ## Seat Management and VIP Rule
 
