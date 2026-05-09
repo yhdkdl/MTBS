@@ -75,10 +75,6 @@ cd TriangleCinema
 dotnet run
 ```
 
-The app listens on:
-
-- `http://localhost:5000`
-- `https://localhost:5001`
 
 ## Transferable SQL File
 
