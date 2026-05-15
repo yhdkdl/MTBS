@@ -1,5 +1,6 @@
 using BarcodeLib;
 using TriangleCinema.Data;
+using TriangleCinema.Helpers.EmailSenderHelper;
 using TriangleCinema.Helpers.Payments;
 using TriangleCinema.Models;
 using TriangleCinema.ViewModels;
@@ -17,12 +18,16 @@ namespace TriangleCinema.Controllers
 		private readonly TriangleCinemaDbContext _context;
 		private readonly IChapaService _chapaService;
 		private readonly ILogger<HomeController> _logger;
+		private readonly IEmailService _emailService;
+		private readonly IConfiguration _configuration;
 
-		public HomeController(TriangleCinemaDbContext context, IChapaService chapaService, ILogger<HomeController> logger)
+		public HomeController(TriangleCinemaDbContext context, IChapaService chapaService, ILogger<HomeController> logger, IEmailService emailService, IConfiguration configuration)
 		{
 			_context = context;
 			_chapaService = chapaService;
 			_logger = logger;
+			_emailService = emailService;
+			_configuration = configuration;
 		}
 		public IActionResult Index()
 		{
@@ -438,6 +443,70 @@ namespace TriangleCinema.Controllers
 				return (false, "Booking failed after payment verification. Please contact support.", null);
 			}
 		}
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		public async Task<IActionResult> Contact(ContactViewModel model)
+		{
+			if (!ModelState.IsValid)
+			{
+				var errors = string.Join(" ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage));
+				TempData["ContactError"] = string.IsNullOrEmpty(errors) ? "Please fill in all fields correctly." : errors;
+				return RedirectToAction(nameof(Index), "Home", null, "contact");
+			}
+
+			var recipientEmail = _configuration["ContactEmail"];
+			if (string.IsNullOrWhiteSpace(recipientEmail))
+			{
+				_logger.LogWarning("ContactEmail is not configured in appsettings.json.");
+				TempData["ContactError"] = "Contact service is not configured on the server.";
+				return RedirectToAction(nameof(Index), "Home", null, "contact");
+			}
+
+			try
+			{
+				var emailBody =
+					"<div style=\"font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;\">" +
+					"  <div style=\"background-color: #1a1a2e; padding: 24px 32px;\">" +
+					"    <h2 style=\"color: #ffffff; margin: 0; font-size: 20px;\">&#127916; New Contact Message &mdash; Triangle Cinema</h2>" +
+					"  </div>" +
+					"  <div style=\"padding: 28px 32px; background-color: #ffffff;\">" +
+					"    <table style=\"width: 100%; border-collapse: collapse;\">" +
+					"      <tr>" +
+					"        <td style=\"padding: 8px 0; color: #666; font-size: 13px; width: 80px;\">FROM</td>" +
+					$"        <td style=\"padding: 8px 0; font-weight: 600; color: #1a1a2e;\">{model.Name}</td>" +
+					"      </tr>" +
+					"      <tr>" +
+					"        <td style=\"padding: 8px 0; color: #666; font-size: 13px;\">EMAIL</td>" +
+					$"        <td style=\"padding: 8px 0; color: #1a1a2e;\"><a href=\"mailto:{model.Email}\" style=\"color: #0066cc;\">{model.Email}</a></td>" +
+					"      </tr>" +
+					"    </table>" +
+					"    <hr style=\"border: none; border-top: 1px solid #e0e0e0; margin: 20px 0;\">" +
+					"    <h4 style=\"color: #333; margin: 0 0 10px;\">Message</h4>" +
+					$"    <p style=\"color: #444; line-height: 1.7; white-space: pre-wrap; margin: 0;\">{System.Net.WebUtility.HtmlEncode(model.Message)}</p>" +
+					"  </div>" +
+					"  <div style=\"background-color: #f5f5f5; padding: 16px 32px; font-size: 12px; color: #999; text-align: center;\">" +
+					"    This message was sent via the Triangle Cinema contact form." +
+					"  </div>" +
+					"</div>";
+
+				await _emailService.Send(new EmailModel
+				{
+					To = new List<string> { recipientEmail },
+					Subject = $"Contact Us: Message from {model.Name}",
+					Content = emailBody
+				});
+
+				TempData["ContactSuccess"] = "Your message has been sent successfully!";
+			}
+			catch (Exception ex)
+			{
+				_logger.LogError(ex, "SMTP Error sending contact email: {Message}", ex.Message);
+				TempData["ContactError"] = "Email delivery failed: " + (ex.InnerException?.Message ?? ex.Message);
+			}
+
+			return RedirectToAction(nameof(Index), "Home", null, "contact");
+		}
+
 		public IActionResult GenerateBarcode(string toEncode)
 		{
 			Barcode barcode = new();
