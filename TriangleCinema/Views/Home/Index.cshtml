@@ -1,4 +1,4 @@
-﻿@{
+@{
 	int counter = 0;
 	ViewData["NavbarStyle"] = "navbar-dark";
 	ViewData["SearchStyle"] = "form-control-clear";
@@ -145,10 +145,25 @@
 		</div>
 		<div class="row mt-4 g-3">
 			<div class="col-md-8 col-lg-7">
-				<form action="https://formsubmit.co/demo@email.com" method="POST" autocomplete="off" target="_blank">
+				@if (TempData["ContactSuccess"] != null)
+				{
+					<div class="alert alert-success alert-dismissible fade show rounded-1 fw-medium mb-4" role="alert">
+						<i class='bx bx-check-circle me-2'></i>@TempData["ContactSuccess"]
+						<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+					</div>
+				}
+				@if (TempData["ContactError"] != null)
+				{
+					<div class="alert alert-danger alert-dismissible fade show rounded-1 fw-medium mb-4" role="alert">
+						<i class='bx bx-error-circle me-2'></i>@TempData["ContactError"]
+						<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+					</div>
+				}
+				<form asp-controller="Home" asp-action="Contact" method="post" autocomplete="off" novalidate>
+					@Html.AntiForgeryToken()
 					<div class="mb-3">
 						<div class="position-relative">
-							<input type="text" name="name" class="form-control form-control-lg" placeholder="Name" required>
+							<input type="text" name="Name" id="contact-name" class="form-control form-control-lg" placeholder="Name" required maxlength="100">
 							<div class="form-control-icon">
 								<i class='bx bx-user'></i>
 							</div>
@@ -156,7 +171,7 @@
 					</div>
 					<div class="mb-3">
 						<div class="position-relative">
-							<input type="email" name="email" class="form-control form-control-lg" placeholder="Email" required>
+							<input type="email" name="Email" id="contact-email" class="form-control form-control-lg" placeholder="Email" required>
 							<div class="form-control-icon">
 								<i class='bx bx-envelope'></i>
 							</div>
@@ -164,16 +179,17 @@
 					</div>
 					<div class="mb-3">
 						<div class="position-relative">
-							<textarea name="message" rows="7" class="form-control form-control-lg" placeholder="Message" required></textarea>
+							<textarea name="Message" id="contact-message" rows="7" class="form-control form-control-lg" placeholder="Message" required minlength="10" maxlength="2000"></textarea>
 							<div class="form-control-icon">
 								<i class='bx bx-message'></i>
 							</div>
 						</div>
 					</div>
-					<input type="text" name="_honey" style="display:none">
-					<input type="hidden" name="_captcha" value="true">
 					<div class="d-grid">
-						<input type="submit" value="Send" class="btn btn-lg btn-primary btn-block text-uppercase fw-semibold">
+						<button type="submit" id="contact-submit" class="btn btn-lg btn-primary btn-block text-uppercase fw-semibold">
+							<span id="contact-btn-text">Send Message</span>
+							<span id="contact-btn-spinner" class="spinner-border spinner-border-sm ms-2 d-none" role="status" aria-hidden="true"></span>
+						</button>
 					</div>
 				</form>
 			</div>
@@ -192,4 +208,33 @@
 	<script src="https://github.com/jquery/jquery-mousewheel/blob/main/jquery.mousewheel.min.js"></script>
 	<script src="https://cdnjs.cloudflare.com/ajax/libs/OwlCarousel2/2.3.4/owl.carousel.min.js"></script>
 	<script src="~/js/site.js" asp-append-version="true"></script>
+	<script>
+		// Show spinner on contact form submit
+		(function () {
+			var form = document.querySelector('form[action*="Contact"]') ||
+				document.querySelector('#contact form');
+			if (form) {
+				form.addEventListener('submit', function () {
+					var btn = document.getElementById('contact-submit');
+					var spinner = document.getElementById('contact-btn-spinner');
+					var txt = document.getElementById('contact-btn-text');
+					if (btn && spinner && txt) {
+						btn.disabled = true;
+						spinner.classList.remove('d-none');
+						txt.textContent = 'Sending...';
+					}
+				});
+			}
+			// Auto-scroll to contact section if a result is present
+			@if (TempData.Peek("ContactSuccess") != null || TempData.Peek("ContactError") != null)
+			{
+				<text>
+				document.addEventListener('DOMContentLoaded', function () {
+					var section = document.getElementById('contact');
+					if (section) { section.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+				});
+				</text>
+			}
+		})();
+	</script>
 }
