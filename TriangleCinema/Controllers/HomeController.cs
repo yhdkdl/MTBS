@@ -256,8 +256,85 @@ namespace TriangleCinema.Controllers
 				return RedirectToMovieWithError(finalizeResult.ErrorMessage ?? "Booking failed after payment verification.");
 			}
 
+			// --- AUTOMATED TICKET DELIVERY ---
+			var customerEmail = HttpContext.Session.GetString("Email");
+			if (!string.IsNullOrEmpty(customerEmail))
+			{
+				await SendTicketEmail(finalizeResult.Ticket, customerEmail);
+			}
+
 			HttpContext.Session.Clear();
 			return View("Ticket", finalizeResult.Ticket);
+		}
+
+		private async Task SendTicketEmail(TicketViewModel ticket, string email)
+		{
+			try
+			{
+				var ticketUrl = Url.Action(nameof(Ticket), "Home", new { id = ticket.TicketNumber }, Request.Scheme);
+				var barcodeUrl = Url.Action(nameof(GenerateBarcode), "Home", new { toEncode = ticket.TicketNumber.ToString() }, Request.Scheme);
+
+				var emailBody = $@"
+					<div style=""font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 550px; margin: 20px auto; border: 1px solid #e0e0e0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.1);"">
+						<div style=""background-color: #1a1a2e; color: #ffffff; padding: 30px; text-align: center;"">
+							<h1 style=""margin: 0; font-size: 24px; letter-spacing: 2px; text-transform: uppercase;"">Triangle Cinema</h1>
+							<p style=""margin: 10px 0 0; opacity: 0.8; font-size: 14px;"">Your Ticket is Confirmed!</p>
+						</div>
+						
+						<div style=""padding: 30px; background-color: #ffffff;"">
+							<div style=""text-align: center; margin-bottom: 25px;"">
+								<span style=""font-size: 12px; color: #888; text-transform: uppercase; display: block; margin-bottom: 5px;"">Ticket Number</span>
+								<strong style=""font-size: 22px; color: #1a1a2e;"">#{ticket.TicketNumber}</strong>
+							</div>
+
+							<div style=""border-top: 1px dashed #ddd; border-bottom: 1px dashed #ddd; padding: 20px 0; margin-bottom: 25px;"">
+								<h2 style=""margin: 0 0 15px; color: #1a1a2e; font-size: 20px; text-align: center;"">{ticket.MovieTitle}</h2>
+								
+								<table style=""width: 100%; border-collapse: collapse;"">
+									<tr>
+										<td style=""padding: 8px 0; color: #666; font-size: 13px;"">DATE</td>
+										<td style=""padding: 8px 0; color: #1a1a2e; font-weight: 600; text-align: right;"">{ticket.Date:MMM dd, yyyy}</td>
+									</tr>
+									<tr>
+										<td style=""padding: 8px 0; color: #666; font-size: 13px;"">TIME</td>
+										<td style=""padding: 8px 0; color: #1a1a2e; font-weight: 600; text-align: right;"">{ticket.Time}</td>
+									</tr>
+									<tr>
+										<td style=""padding: 8px 0; color: #666; font-size: 13px;"">SEATS</td>
+										<td style=""padding: 8px 0; color: #1a1a2e; font-weight: 600; text-align: right;"">{ticket.SeatLabels}</td>
+									</tr>
+									<tr>
+										<td style=""padding: 15px 0 8px; color: #666; font-size: 13px;"">TOTAL PAID</td>
+										<td style=""padding: 15px 0 8px; color: #d63384; font-weight: 700; font-size: 18px; text-align: right;"">{ticket.TotalPrice:N2} ETB</td>
+									</tr>
+								</table>
+							</div>
+
+							<div style=""text-align: center; margin-top: 20px;"">
+								<p style=""font-size: 13px; color: #666; margin-bottom: 15px;"">Please present this barcode at the entrance:</p>
+								<img src=""{barcodeUrl}"" alt=""Barcode"" style=""max-width: 100%; height: auto; border: 1px solid #eee; padding: 10px;"" />
+								<p style=""font-size: 11px; color: #aaa; margin-top: 5px;"">Ticket ID: {ticket.TicketNumber}</p>
+							</div>
+						</div>
+
+						<div style=""background-color: #f8f9fa; padding: 20px; text-align: center; border-top: 1px solid #eee;"">
+							<a href=""{ticketUrl}"" style=""display: inline-block; padding: 12px 25px; background-color: #1a1a2e; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px;"">View Online Ticket</a>
+							<p style=""margin: 15px 0 0; font-size: 12px; color: #999;"">Thank you for choosing Triangle Cinema!</p>
+						</div>
+					</div>
+				";
+
+				await _emailService.Send(new EmailModel
+				{
+					To = new List<string> { email },
+					Subject = $"Your Ticket: {ticket.MovieTitle} (#{ticket.TicketNumber})",
+					Content = emailBody
+				});
+			}
+			catch (Exception ex)
+			{
+				_logger.LogError(ex, "Failed to send ticket email to {Email}", email);
+			}
 		}
 
 		[HttpGet]
