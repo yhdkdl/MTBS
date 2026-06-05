@@ -1,40 +1,95 @@
 ﻿<!DOCTYPE html>
-<html lang="en">
+<html lang="en" id="theme-html">
 <head>
-	<meta charset="UTF-8">
-	<meta http-equiv="X-UA-Compatible" content="IE=edge">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>
-		@if (ViewData["Title"] == null)
-		{
-			@:Triangle - Premium Cinema
-		}
-		else
-		{
-			@:@ViewData["Title"] - Triangle Cinema
-		}
-	</title>
-	<link rel="stylesheet" href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css">
-	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css">
-	@RenderSection("Styles", required: false)
-	<link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
-	<link rel="shortcut icon" href="~/favicon.ico" type="image/x-icon" asp-append-version="true">
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>
+        @if (ViewData["Title"] == null)
+        {
+            @:Triangle - Premium Cinema
+        }
+        else
+        {
+            @:@ViewData["Title"] - Triangle Cinema
+        }
+    </title>
+    <link rel="stylesheet" href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css">
+    @RenderSection("Styles", required: false)
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true">
+    <link rel="shortcut icon" href="~/favicon.ico" type="image/x-icon" asp-append-version="true">
+
+    <script>
+        (function () {
+            const savedTheme = localStorage.getItem('theme');
+            const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            
+            if (savedTheme === 'dark' || (!savedTheme && systemPrefersDark)) {
+                document.documentElement.setAttribute('data-bs-theme', 'dark');
+            } else {
+                document.documentElement.setAttribute('data-bs-theme', 'light');
+            }
+        })();
+    </script>
 </head>
-<body class="bg-light text-black" data-bs-spy="scroll" data-bs-target="#navbar">
-	@RenderSection("Header", required: false)
-	@RenderBody()
-	<footer class="bg-white border-top py-4">
-		<div class="container">
-			<div class="row">
-				<div class="col-12 text-center">
-					<h6 class="mb-0">&copy; @DateTime.Now.Year.ToString() <i class="fa-solid fa-clapperboard mx-1 text-primary"></i> Triangle Hotels Cinema. All rights reserved.</h6>
-				</div>
-			</div>
-		</div>
-	</footer>
-	<script src="https://kit.fontawesome.com/9134952250.js"></script>
-	<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.1/jquery.min.js"></script>
-	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
-	@RenderSection("Scripts", required: false)
+<body data-bs-spy="scroll" data-bs-target="#navbar">
+    
+    @RenderSection("Header", required: false)
+    
+    <main style="min-height: 80vh;">
+        @RenderBody()
+    </main>
+
+    <footer class="border-top py-4 bg-body-tertiary">
+        <div class="container">
+            <div class="row">
+                <div class="col-12 text-center">
+                    <h6 class="mb-0">&copy; @DateTime.Now.Year.ToString() <i class="fa-solid fa-clapperboard mx-1 text-primary"></i> Triangle Hotels Cinema. All rights reserved.</h6>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://kit.fontawesome.com/9134952250.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.1/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        $(document).ready(function () {
+            const themeToggleBtn = $('.theme-toggle');
+            const htmlTag = $('#theme-html');
+
+            function updateToggleIcon(currentTheme) {
+                if (currentTheme === 'dark') {
+                    themeToggleBtn.html('<i class="bx bx-sun fs-4"></i>'); // Sun icon for light option
+                    themeToggleBtn.removeClass('btn-dark').addClass('btn-light');
+                } else {
+                    themeToggleBtn.html('<i class="bx bx-moon fs-4"></i>'); // Moon icon for dark option
+                    themeToggleBtn.removeClass('btn-light').addClass('btn-dark');
+                }
+            }
+
+            // Get initial state
+            const initialTheme = htmlTag.attr('data-bs-theme');
+            updateToggleIcon(initialTheme);
+
+            // Click Event handler
+            themeToggleBtn.on('click', function () {
+                let targetTheme = htmlTag.attr('data-bs-theme') === 'dark' ? 'light' : 'dark';
+                
+                htmlTag.attr('data-bs-theme', targetTheme);
+                localStorage.setItem('theme', targetTheme);
+                updateToggleIcon(targetTheme);
+                
+                // Immediately apply scroll background checks to prevent white text on white backgrounds
+                if (typeof window.navbarTransparency === 'function') {
+                    window.navbarTransparency();
+                }
+            });
+        });
+    </script>
+
+    @RenderSection("Scripts", required: false)
 </body>
 </html>
