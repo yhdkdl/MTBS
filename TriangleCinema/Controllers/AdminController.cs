@@ -323,6 +323,83 @@ namespace TriangleCinema.Controllers
 			await _signInManager.SignOutAsync();
 			return RedirectToAction(nameof(Index));
 		}
+
+		public IActionResult Reservations(string search = "", int page = 1)
+		{
+			var query = _context.Reservations
+				.Include(r => r.Showdate)
+					.ThenInclude(sd => sd.Showtime)
+						.ThenInclude(st => st.Movie)
+				.Include(r => r.ReservationSeats)
+					.ThenInclude(rs => rs.Seat)
+				.AsQueryable();
+
+			if (!string.IsNullOrEmpty(search))
+			{
+				string lowerSearch = search.ToLower();
+				query = query.Where(r => 
+					r.FirstName.ToLower().Contains(lowerSearch) || 
+					r.LastName.ToLower().Contains(lowerSearch) || 
+					(r.Email != null && r.Email.ToLower().Contains(lowerSearch)) ||
+					r.Id.ToString() == lowerSearch);
+			}
+
+			var reservations = query.OrderByDescending(r => r.Id).ToList();
+
+			page = (page < 1) ? 1 : page;
+			int count = reservations.Count;
+			var pagination = new PaginationHelper(count, page, 24);
+			int toSkip = (page - 1) * pagination.PageSize;
+
+			reservations = reservations.Skip(toSkip).Take(pagination.PageSize).ToList();
+
+			if (!reservations.Any() && page != 1)
+			{
+				return RedirectToAction(nameof(Reservations), new { page = page - 1 });
+			}
+
+			ViewBag.Search = search;
+			ViewBag.Pagination = pagination;
+			TempData["CurrentPage"] = page;
+
+			return View(reservations);
+		}
+
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		public IActionResult CancelReservation(int id)
+		{
+			var reservation = _context.Reservations
+				.Include(r => r.ReservationSeats)
+				.Include(r => r.Showdate)
+				.FirstOrDefault(r => r.Id == id);
+
+			if (reservation != null)
+			{
+				int seatsCount = reservation.ReservationSeats?.Count ?? 0;
+				if (reservation.Showdate != null)
+				{
+					reservation.Showdate.Reserved = Math.Max(0, reservation.Showdate.Reserved - seatsCount);
+					_context.Showdates.Update(reservation.Showdate);
+				}
+
+				if (reservation.ReservationSeats != null && reservation.ReservationSeats.Any())
+				{
+					_context.ReservationSeats.RemoveRange(reservation.ReservationSeats);
+				}
+
+				_context.Reservations.Remove(reservation);
+				_context.SaveChanges();
+
+				TempData["Success"] = "The reservation was cancelled successfully";
+			}
+			else
+			{
+				TempData["Error"] = "Reservation not found.";
+			}
+
+			return RedirectToAction(nameof(Reservations), new { page = CurrentPage() });
+		}
 		private bool MovieExists(int id)
 		{
 			return _context.Movies.Any(e => e.Id == id);
