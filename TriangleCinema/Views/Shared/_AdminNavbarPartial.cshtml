@@ -65,21 +65,10 @@
 							</div>
 
 							<div class="col-lg-4 col-md-6">
-								<label class="form-label fw-semibold">Movie</label>
-								<select name="movieId" class="form-select" required>
-									<option value="">-- Select Movie --</option>
-									@{
-										var movieItems = ViewBag.Movies as IEnumerable<SelectListItem>;
-									}
-									@if (movieItems != null)
-									{
-											foreach (var m in movieItems)
-											{
-												<option value="@m.Value">@m.Text</option>
-											}
-									}
-								</select>
+								<label class="form-label fw-semibold">Movie ID</label>
+								<input type="number" name="movieId" class="form-control" required placeholder="Type movie ID" />
 							</div>
+
 
 							<div class="col-lg-4 col-md-6">
 								<label class="form-label fw-semibold">Date</label>
@@ -107,4 +96,3 @@
 		</div>
 	</div>
 </header>
-

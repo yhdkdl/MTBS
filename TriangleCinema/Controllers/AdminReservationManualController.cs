@@ -21,13 +21,20 @@ namespace TriangleCinema.Controllers
 		[HttpGet]
 		public IActionResult Add()
 		{
+			PopulateMovieDropDown();
+			return View();
+		}
+
+		private void PopulateMovieDropDown()
+		{
 			var movieItems = _context.Movies
+					.AsNoTracking()
 					.OrderByDescending(m => m.Id)
 					.Select(m => new SelectListItem { Value = m.Id.ToString(), Text = m.Title })
 					.ToList();
 			ViewBag.Movies = movieItems;
-			return View();
 		}
+
 
 		[HttpPost]
 		[ValidateAntiForgeryToken]
@@ -54,15 +61,29 @@ namespace TriangleCinema.Controllers
 			}
 
 			// Validate movie exists
-			var movie = _context.Movies.FirstOrDefault(m => m.Id == movieId);
-			if (movie == null)
+			if (movieId <= 0)
 			{
-				TempData["Error"] = "Movie not found.";
+				// Avoid 400: just redirect with an error message.
+				TempData["Error"] = "Movie ID is required.";
 				return RedirectToAction("Reservations", "Admin");
 			}
 
-			// Find showtime(s) for movie and showdate for the requested date
-			// If multiple showtimes match the date, we select the first one (by Id desc)
+			var movie = _context.Movies.FirstOrDefault(m => m.Id == movieId);
+			if (movie == null)
+			{
+				TempData["Error"] = "Movie not found for the given ID.";
+				return RedirectToAction("Reservations", "Admin");
+			}
+
+
+
+			// Find showdates for the selected movie on the requested date.
+			// This fixes the issue where newly added movies could not be fetched correctly.
+			var showdate = _context.Showdates
+					.Include(sd => sd.Showtime)
+					.FirstOrDefault(sd => sd.Date == date && sd.Showtime.MovieId == movieId);
+
+			// Get a showtime for the selected movie (needed to determine the screen + seats)
 			var showtime = _context.Showtimes
 					.Where(st => st.MovieId == movieId)
 					.OrderByDescending(st => st.Id)
@@ -74,13 +95,25 @@ namespace TriangleCinema.Controllers
 				return RedirectToAction("Reservations", "Admin");
 			}
 
-			var showdate = _context.Showdates
-					.FirstOrDefault(sd => sd.Date == date && sd.ShowtimeId == showtime.Id);
+			if (showdate == null)
+			{
+				// If there is no showdate yet for this movie/date, create one using the latest showtime for the selected movie.
+				showdate = new Showdate
+				{
+					Date = date,
+					Reserved = 0,
+					ShowtimeId = showtime.Id
+				};
+				_context.Showdates.Add(showdate);
+				_context.SaveChanges();
+			}
+
 
 			// Choose seats from the screen (Seat rows are tied to a ScreenId through Seat.ScreenId)
 			// If showtime has no screen, we cannot assign seats.
 			if (showtime.ScreenId == null)
 			{
+
 				TempData["Error"] = "Selected showtime has no screen assigned.";
 				return RedirectToAction("Reservations", "Admin");
 			}
