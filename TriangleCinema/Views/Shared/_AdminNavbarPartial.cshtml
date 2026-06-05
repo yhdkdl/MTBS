@@ -14,6 +14,9 @@
 						<a class="nav-link ms-lg-3 @(Context.Request.Path.ToString().ToLower().EndsWith("movies") ? "active" : "")" asp-controller="Admin" asp-action="Movies">Movies</a>
 					</li>
 					<li class="nav-item">
+						<a class="nav-link ms-lg-3" href="#" data-bs-toggle="modal" data-bs-target="#addReservationModal">+ Reservation</a>
+					</li>
+					<li class="nav-item">
 						<a class="nav-link ms-lg-3 @(Context.Request.Path.ToString().ToLower().EndsWith("reservations") ? "active" : "")" asp-controller="Admin" asp-action="Reservations">Reservations</a>
 					</li>
 					<li class="nav-item">
@@ -26,11 +29,82 @@
 						<a class="nav-link ms-lg-3" asp-controller="Admin" asp-action="Logout">Logout</a>
 					</li>
 					<li class="nav-item ms-lg-3 d-flex align-items-center">
-    <button id="theme-toggle" class="btn border-0 d-flex align-items-center justify-content-center p-2 rounded-circle" type="button" style="width: 40px; height: 40px;" aria-label="Toggle Theme">
-        </button>
-</li>
+						<button id="theme-toggle" class="btn border-0 d-flex align-items-center justify-content-center p-2 rounded-circle" type="button" style="width: 40px; height: 40px;" aria-label="Toggle Theme"></button>
+					</li>
 				</ul>
 			</div>
 		</div>
 	</nav>
+
+	<div class="modal fade" id="addReservationModal" tabindex="-1" aria-labelledby="addReservationModalLabel" aria-hidden="true">
+		<div class="modal-dialog modal-lg modal-dialog-scrollable">
+			<div class="modal-content">
+				<div class="modal-header">
+					<h5 class="modal-title" id="addReservationModalLabel">Add Reservation (Admin)</h5>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+				</div>
+				<div class="modal-body">
+					<form method="post" action="/AdminReservationManual/Add" autocomplete="off">
+						<input type="hidden" name="actionName" value="Add" />
+						<div class="row g-3">
+							<div class="col-lg-3 col-md-6">
+								<label class="form-label fw-semibold">ID</label>
+								<input type="number" name="id" class="form-control" placeholder="Optional" />
+							</div>
+							<div class="col-lg-3 col-md-6">
+								<label class="form-label fw-semibold">Customer First Name</label>
+								<input type="text" name="firstName" class="form-control" required />
+							</div>
+							<div class="col-lg-3 col-md-6">
+								<label class="form-label fw-semibold">Customer Last Name</label>
+								<input type="text" name="lastName" class="form-control" required />
+							</div>
+							<div class="col-lg-3 col-md-6">
+								<label class="form-label fw-semibold">Customer Email</label>
+								<input type="email" name="email" class="form-control" />
+							</div>
+
+							<div class="col-lg-4 col-md-6">
+								<label class="form-label fw-semibold">Movie</label>
+								<select name="movieId" class="form-select" required>
+									<option value="">-- Select Movie --</option>
+									@{
+										var movieItems = ViewBag.Movies as IEnumerable<SelectListItem>;
+									}
+									@if (movieItems != null)
+									{
+											foreach (var m in movieItems)
+											{
+												<option value="@m.Value">@m.Text</option>
+											}
+									}
+								</select>
+							</div>
+
+							<div class="col-lg-4 col-md-6">
+								<label class="form-label fw-semibold">Date</label>
+								<input type="date" name="date" class="form-control" required />
+							</div>
+
+							<div class="col-lg-4 col-md-6">
+								<label class="form-label fw-semibold">Seats</label>
+								<input type="number" name="seats" min="1" class="form-control" required />
+							</div>
+
+							<div class="col-lg-6 col-md-6">
+								<label class="form-label fw-semibold">Total</label>
+								<input type="number" step="0.01" name="total" min="0" class="form-control" required />
+								<small class="text-muted">Admin will set total manually.</small>
+							</div>
+
+							<div class="col-lg-6 col-md-6 d-flex align-items-end">
+								<button type="submit" class="btn btn-primary w-100">Add</button>
+							</div>
+						</div>
+					</form>
+				</div>
+			</div>
+		</div>
+	</div>
 </header>
+
