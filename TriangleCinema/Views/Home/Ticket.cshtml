@@ -1,6 +1,6 @@
 ﻿@{
 	ViewData["Title"] = "Ticket";
-	ViewData["NavbarStyle"] = "bg-white border-bottom";
+	ViewData["NavbarStyle"] = "bg-body border-bottom";
 }
 @model TicketViewModel
 <partial name="_HomeNavbarPartial" />
@@ -15,10 +15,10 @@
 		<div class="row justify-content-center mb-3">
 			<div class="toprint col-8 col-sm-8 col-md-6 col-lg-3">
 				<div class="box rounded-1 border">
-					<div class="box-header p-3 bg-white border-bottom-dashed rounded-1">
+					<div class="box-header p-3 bg-body border-bottom-dashed rounded-1">
 						<h5 class="fw-semibold mb-0 text-uppercase text-primary">Ticket <span class="text-black">N°@Model.TicketNumber.ToString()</span></h5>
 					</div>
-					<div class="box-body bg-light-subtle rounded-1 rounded-top-0 ticket">
+					<div class="box-body bg-body-tertiary-subtle rounded-1 rounded-top-0 ticket">
 						<div class="row gx-1 align-items-center">
 							<div class="col-12">
 								<div class="p-3">
@@ -32,7 +32,7 @@
 							</div>
 						</div>
 					</div>
-					<div class="box-footer p-3 bg-white border-top-dashed rounded-1 text-center">
+					<div class="box-footer p-3 bg-body border-top-dashed rounded-1 text-center">
 						<img src="@Url.Action("GenerateBarcode", "Home", new { toEncode = Model.TicketNumber})" class="img-fluid" />
 					</div>
 				</div>

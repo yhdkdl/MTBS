@@ -1,5 +1,5 @@
 <header>
-	<nav class="navbar navbar-expand-lg bg-white fixed-top border-bottom py-3">
+	<nav class="navbar navbar-expand-lg bg-body fixed-top border-bottom py-3">
 		<div class="container">
 			<a class="navbar-brand fw-bold me-lg-4" asp-controller="Home" asp-action="Index"><i class="fa-solid fa-clapperboard me-2 text-primary"></i>CineAimane</a>
 			<button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
@@ -8,10 +8,13 @@
 			<div class="collapse navbar-collapse" id="navbarSupportedContent">
 				<ul class="navbar-nav me-auto mb-2 mb-lg-0">
 					<li class="nav-item">
-						<a class="nav-link @(Context.Request.Path.ToString().ToLower().EndsWith("add") ? "active" : "")" asp-controller="Admin" asp-action="Add">Add</a>
+						<a class="nav-link @(Context.Request.Path.ToString().ToLower().EndsWith("add") && Context.Request.Path.ToString().ToLower().Contains("admin") ? "active" : "")" asp-controller="Admin" asp-action="Add">Add</a>
 					</li>
 					<li class="nav-item">
 						<a class="nav-link ms-lg-3 @(Context.Request.Path.ToString().ToLower().EndsWith("movies") ? "active" : "")" asp-controller="Admin" asp-action="Movies">Movies</a>
+					</li>
+					<li class="nav-item">
+						<a class="nav-link ms-lg-3" href="#" data-bs-toggle="modal" data-bs-target="#addReservationModal">+ Reservation</a>
 					</li>
 					<li class="nav-item">
 						<a class="nav-link ms-lg-3 @(Context.Request.Path.ToString().ToLower().EndsWith("reservations") ? "active" : "")" asp-controller="Admin" asp-action="Reservations">Reservations</a>
@@ -26,9 +29,8 @@
 						<a class="nav-link ms-lg-3" asp-controller="Admin" asp-action="Logout">Logout</a>
 					</li>
 					<li class="nav-item ms-lg-3 d-flex align-items-center">
-    <button id="theme-toggle" class="btn border-0 d-flex align-items-center justify-content-center p-2 rounded-circle" type="button" style="width: 40px; height: 40px;" aria-label="Toggle Theme">
-        </button>
-</li>
+						<button id="theme-toggle" class="btn border-0 d-flex align-items-center justify-content-center p-2 rounded-circle" type="button" style="width: 40px; height: 40px;" aria-label="Toggle Theme"></button>
+					</li>
 				</ul>
 			</div>
 		</div>

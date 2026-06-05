@@ -1,17 +1,21 @@
 function navbarTransparency() {
+    const navbar = document.querySelector('#navbar');
+    // Only apply transparency effects to the home navbar
+    if (!navbar) return;
+
+    const isDarkMode = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+
     if (document.body.scrollTop > 0 || document.documentElement.scrollTop > 0) {
-        document.querySelector('.navbar').classList.add('bg-white', 'border-bottom');
-        document.querySelector('.navbar').classList.remove('navbar-dark');
-        document.querySelector('.navbar-brand').style.color = "black";
-        document.querySelectorAll('.nav-link').forEach(link => link.style.color = "black");
-        /*document.querySelector('#navbarSearch').classList.remove('form-control-clear');*/
+        navbar.classList.add(isDarkMode ? 'bg-body' : 'bg-white', 'border-bottom');
+        navbar.classList.remove('navbar-dark', isDarkMode ? 'bg-white' : 'bg-body');
+        document.querySelector('.navbar-brand').style.color = isDarkMode ? "white" : "black";
+        document.querySelectorAll('#navbar .nav-link').forEach(link => link.style.color = isDarkMode ? "white" : "black");
     }
     else {
-        document.querySelector('.navbar').classList.remove('bg-white', 'border-bottom');
-        document.querySelector('.navbar').classList.add('navbar-dark')
+        navbar.classList.remove('bg-white', 'bg-body', 'border-bottom');
+        navbar.classList.add('navbar-dark');
         document.querySelector('.navbar-brand').style.color = "white";
-        document.querySelectorAll('.nav-link').forEach(link => link.style.color = "white");
-        /*document.querySelector('#navbarSearch').classList.add('form-control-clear');*/
+        document.querySelectorAll('#navbar .nav-link').forEach(link => link.style.color = "white");
     }
 }
 

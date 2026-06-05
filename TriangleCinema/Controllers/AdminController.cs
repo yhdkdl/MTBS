@@ -326,6 +326,13 @@ namespace TriangleCinema.Controllers
 
 		public IActionResult Reservations(string search = "", int page = 1)
 		{
+			// Populate movie dropdown for the +Reservation modal
+			ViewBag.Movies = _context.Movies
+				.AsNoTracking()
+				.OrderByDescending(m => m.Id)
+				.Select(m => new SelectListItem { Value = m.Id.ToString(), Text = m.Title })
+				.ToList();
+
 			var query = _context.Reservations
 				.Include(r => r.Showdate)
 					.ThenInclude(sd => sd.Showtime)

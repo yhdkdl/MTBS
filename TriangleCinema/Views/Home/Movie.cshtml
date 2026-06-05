@@ -2,7 +2,7 @@
 @{
 	List<string> showtimes = new List<string>();
 	ViewData["Title"] = Model.Movie.Title;
-	ViewData["NavbarStyle"] = "bg-white border-bottom";
+	ViewData["NavbarStyle"] = "bg-body border-bottom";
 }
 <partial name="_HomeNavbarPartial" />
 <div class="padding-top min-vh-100">
@@ -28,7 +28,7 @@
 									<h1 class="modal-title fw-semibold fs-5" id="exampleModalLabel"><i class="fa-solid fa-ticket me-2 text-primary"></i>Get Ticket</h1>
 								</div>
 								<form asp-controller="Home" asp-action="Checkout" method="post" class="normal-form">
-									<div class="modal-body bg-light pt-2">
+									<div class="modal-body bg-body-tertiary pt-2">
 										<div class="mb-2">
 											<label asp-for="@Model.SelectedShowdate" class="form-label fw-medium mb-1">Screening Date</label>
 											<input asp-for="@Model.SelectedShowdate" type="date" class="form-control" min="@DateTime.Now.ToString("yyyy-MM-dd")" max="@Model.Movie.EndDate.ToString("yyyy-MM-dd")" required>
@@ -56,7 +56,7 @@
 					<span class="badge rounded-pill text-bg-primary">@Model.Movie.Duration</span>
 					<span class="badge rounded-pill text-bg-primary">@Model.Movie.Rating.GetDisplayName()</span>
 				</p>
-				<div class="bg-light-subtle border border rounded-1 p-3 mb-3">
+				<div class="bg-body-tertiary-subtle border border rounded-1 p-3 mb-3">
 					<table class="details-table">
 						<tr>
 							<td><span class="fw-semibold">Release date</span></td>

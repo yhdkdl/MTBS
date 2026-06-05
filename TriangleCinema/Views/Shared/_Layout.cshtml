@@ -57,7 +57,7 @@
 
     <script>
         $(document).ready(function () {
-            const themeToggleBtn = $('#theme-toggle');
+            const themeToggleBtn = $('.theme-toggle');
             const htmlTag = $('#theme-html');
 
             function updateToggleIcon(currentTheme) {
@@ -81,6 +81,11 @@
                 htmlTag.attr('data-bs-theme', targetTheme);
                 localStorage.setItem('theme', targetTheme);
                 updateToggleIcon(targetTheme);
+                
+                // Immediately apply scroll background checks to prevent white text on white backgrounds
+                if (typeof window.navbarTransparency === 'function') {
+                    window.navbarTransparency();
+                }
             });
         });
     </script>

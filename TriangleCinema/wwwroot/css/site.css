@@ -103,7 +103,7 @@ footer {
 }
 
     .pagination .page-item:not(.disabled) .page-link {
-        color: black;
+        color: var(--bs-body-color);
     }
 
     .pagination .page-item .page-link.active {
@@ -117,7 +117,7 @@ footer {
     }
 
 .navbar .navbar-brand {
-    color: black;
+    color: var(--bs-body-color);
     font-size: 1.5rem;
 }
 
@@ -131,7 +131,7 @@ footer {
 
 .navbar .nav-link {
     font-weight: 600;
-    color: black;
+    color: var(--bs-body-color);
 }
 
     .navbar .nav-link.active {
@@ -246,7 +246,7 @@ footer {
     .prices-table table {
         table-layout: fixed;
         border-collapse: collapse;
-        background-color: white;
+        background-color: var(--bs-body-bg);
         width: 100%;
         overflow: hidden;
         text-align: left;

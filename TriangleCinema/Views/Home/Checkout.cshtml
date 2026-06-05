@@ -1,20 +1,20 @@
 @model CheckoutViewModel
 @{
 	ViewData["Title"] = "Select Seats & Checkout";
-	ViewData["NavbarStyle"] = "bg-white border-bottom";
+	ViewData["NavbarStyle"] = "bg-body border-bottom";
 }
 @section Styles {
 	<style>
 		.seat-row { display: flex; justify-content: center; margin-bottom: 8px; gap: 8px; }
 		.seat-row-label { width: 30px; color: #fff; line-height: 35px; text-align: right; opacity: 0.7; font-weight: bold; }
 		.seat { width: 35px; height: 35px; line-height: 35px; text-align: center; font-size: 0.8rem; font-weight: bold; border-radius: 5px 5px 0 0; cursor: pointer; transition: all 0.2s; }
-		.seat.available { background-color: #f8f9fa; color: #212529; }
+		.seat.available {  color: #212529; }
 		.seat.available:hover { background-color: #e9ecef; transform: scale(1.1); }
 		.seat.selected { background-color: #0d6efd; color: #fff; box-shadow: 0 0 10px rgba(13,110,253,0.5); }
 		.seat.booked { background-color: #495057; color: #6c757d; cursor: not-allowed; }
 		.screen-curve { height: 15px; background: #fff; width: 80%; margin: 0 auto 30px auto; border-radius: 0 0 50% 50%; box-shadow: 0 5px 15px rgba(255,255,255,0.2); }
 		.seat-legend { width: 20px; height: 20px; border-radius: 3px; }
-		.seat-legend.available { background-color: #f8f9fa; border: 1px solid #dee2e6; }
+		.seat-legend.available {  border: 1px solid #dee2e6; }
 		.seat-legend.selected { background-color: #0d6efd; }
 		.seat-legend.booked { background-color: #495057; }
 	</style>
@@ -29,7 +29,7 @@
 		<div class="row mt-4">
 			<div class="col-md-7 col-lg-9 mb-4 mb-md-0 order-1">
 				<div class="box rounded-1 border overflow-hidden mb-4">
-					<div class="box-header p-3 bg-white border-bottom">
+					<div class="box-header p-3 bg-body border-bottom">
 						<h4 class="fw-semibold mb-0 text-uppercase text-primary">Select <span class="text-black">Seats</span></h4>
 					</div>
 					<div class="box-body p-4 bg-dark text-center" id="seat-map-container" style="min-height: 250px;">
@@ -37,7 +37,7 @@
 							<span class="visually-hidden">Loading Map...</span>
 						</div>
 					</div>
-					<div class="bg-white p-2 border-top d-flex justify-content-center gap-4">
+					<div class="bg-body p-2 border-top d-flex justify-content-center gap-4">
 						<div class="d-flex align-items-center"><div class="seat-legend available me-2"></div> Available</div>
 						<div class="d-flex align-items-center"><div class="seat-legend selected me-2"></div> Selected</div>
 						<div class="d-flex align-items-center"><div class="seat-legend booked me-2"></div> Booked</div>
@@ -45,10 +45,10 @@
 				</div>
 
 				<div class="box rounded-1 border overflow-hidden">
-					<div class="box-header p-3 bg-white border-bottom">
+					<div class="box-header p-3 bg-body border-bottom">
 						<h4 class="fw-semibold mb-0 text-uppercase text-primary">Contact <span class="text-black">Details</span></h4>
 					</div>
-					<div class="box-body p-3 bg-light-subtle">
+					<div class="box-body p-3 bg-body-tertiary-subtle">
 						<form id="checkout-form" method="POST" asp-controller="Home" asp-action="CheckoutPost" autocomplete="off">
 							<div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
 							<input type="hidden" asp-for="SelectedSeats" id="SelectedSeats" />
@@ -93,10 +93,10 @@
 			</div>
 			<div class="col-md-5 col-lg-3 order-2">
 				<div class="box rounded-1 border">
-					<div class="box-header p-3 bg-white border-bottom-dashed rounded-1">
+					<div class="box-header p-3 bg-body border-bottom-dashed rounded-1">
 						<h5 class="fw-semibold mb-0 text-uppercase text-primary">Ticket <span class="text-black">Details</span></h5>
 					</div>
-					<div class="box-body bg-light-subtle rounded-1 rounded-top-0 ticket">
+					<div class="box-body bg-body-tertiary-subtle rounded-1 rounded-top-0 ticket">
 						<div class="row gx-1 align-items-center">
 							<div class="col-12 d-none">
 								<div class="movie-poster">
