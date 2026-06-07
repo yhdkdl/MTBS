@@ -10,6 +10,28 @@
 			<h2 class="text-uppercase fw-bold flex-shrink-0 mb-0">@ViewData["Title"]</h2>
 			<div class="line"></div>
 		</div>
+
+		@{
+			var sTitle = ViewBag.SearchTitle as string;
+			var sGenre = ViewBag.SearchGenre as string;
+			bool hasTitle = !string.IsNullOrWhiteSpace(sTitle);
+			bool hasGenre = !string.IsNullOrWhiteSpace(sGenre);
+		}
+
+		@if (hasTitle || hasGenre)
+		{
+			<div class="alert alert-primary fw-medium rounded-1" role="alert">
+				Showing results
+				@if (hasTitle)
+				{
+					@: for &ldquo;@sTitle&rdquo;
+				}
+				@if (hasGenre)
+				{
+					@: in genre &ldquo;@sGenre&rdquo;
+				}
+			</div>
+		}
 		@if (Model.Any())
 		{
 			<div class="row mt-2 g-3">

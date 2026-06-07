@@ -37,14 +37,48 @@ namespace TriangleCinema.Controllers
 			ViewBag.ComingSoon = comingSoon;
 			return View();
 		}
-		public IActionResult Movies(string search)
+		public IActionResult Movies(string? search, string? title, string? genre)
 		{
-			if (string.IsNullOrEmpty(search))
+			// Backward compatible: older links may pass `search` as the movie title.
+			var titleQuery = string.IsNullOrWhiteSpace(title) ? search : title;
+			titleQuery ??= string.Empty;
+			genre ??= string.Empty;
+
+			bool hasTitle = !string.IsNullOrWhiteSpace(titleQuery);
+			bool hasGenre = !string.IsNullOrWhiteSpace(genre);
+
+			var baseMovies = _context.Movies
+				.Where(m => m.EndDate >= DateTime.Now)
+				.OrderByDescending(m => m.Id)
+				.ToList();
+
+			var filtered = baseMovies.AsEnumerable();
+
+			if (hasTitle)
 			{
-				return NotFound();
+				var titleLower = titleQuery.Trim().ToLower();
+				filtered = filtered.Where(m => (m.Title ?? string.Empty).ToLower().Contains(titleLower));
 			}
-			var movies = _context.Movies.Where(m => m.Title.Contains(search) && m.EndDate >= DateTime.Now).OrderByDescending(m => m.Id).ToList();
-			ViewBag.Search = search;
+
+			if (hasGenre)
+			{
+				var genreLower = genre.Trim().ToLower();
+				filtered = filtered.Where(m =>
+					{
+						var tokens = (m.Genres ?? string.Empty)
+							.Split(new[] { ',', ';', '|' }, StringSplitOptions.RemoveEmptyEntries)
+							.Select(t => t.Trim().ToLower())
+							.Where(t => !string.IsNullOrWhiteSpace(t));
+
+						return tokens.Contains(genreLower);
+					});
+			}
+
+			var movies = filtered.ToList();
+
+			ViewBag.SearchTitle = hasTitle ? titleQuery.Trim() : string.Empty;
+			ViewBag.SearchGenre = hasGenre ? genre.Trim() : string.Empty;
+			ViewBag.Title = "Search Results";
 			return View(movies);
 		}
 		public IActionResult Movie(int? id)

@@ -22,6 +22,38 @@
 					<li class="nav-item">
 						<a class="nav-link ms-lg-3" asp-controller="Home" asp-action="Index" asp-fragment="contact">Contact</a>
 					</li>
+<!-- Inside _HomeNavbarPartial.cshtml -->
+<li class="nav-item ms-lg-4 d-flex align-items-center">
+    <button id="theme-toggle" class="btn border-0 d-flex align-items-center justify-content-center p-2 rounded-circle" type="button" style="width: 40px; height: 40px;">
+        <!-- Icon will be injected by JavaScript below -->
+    </button>
+</li>
+
+<!-- Movie Search (Title + Genre) -->
+<li class="nav-item ms-lg-3 d-flex align-items-center">
+    <form asp-controller="Home" asp-action="Movies" method="get" class="d-flex gap-2" autocomplete="off" role="search" style="min-width: 520px;">
+        <div class="position-relative flex-grow-1">
+            <span class="position-absolute top-50 start-0 translate-middle-y ps-3 text-muted">
+                <i class='bx bx-search'></i>
+            </span>
+            <input type="search" name="title" class="form-control @ViewData["SearchStyle"]" placeholder="Search by movie title" value="@ViewBag.SearchTitle" style="padding-left: 2.6rem;" />
+        </div>
+
+        <div class="position-relative" style="width: 180px;">
+            <input type="text" name="genre" list="genreSuggestions" class="form-control @ViewData["SearchStyle"]" placeholder="Genre" value="@ViewBag.SearchGenre" />
+            <datalist id="genreSuggestions">
+                @foreach (var g in (ViewBag.GenreSuggestions as IEnumerable<string> ?? new List<string>()))
+                {
+                    <option value="@g"></option>
+                }
+            </datalist>
+        </div>
+
+        <button type="submit" class="btn btn-primary text-uppercase fw-semibold rounded-1 px-3" style="white-space: nowrap;">
+            Search
+        </button>
+    </form>
+</li>
 				</ul>
 				@*<form asp-controller="Home" asp-action="Movies" method="get" class="login-form" autocomplete="off" role="search">
 					<div class="position-relative">
